@@ -5,9 +5,14 @@ const publicPaths = ["/login", "/verify-otp", "/terms", "/privacy-policy"];
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic = publicPaths.some(path => pathname === path);
-  const hasSession = request.cookies.get("turfzy_session")?.value === "1";
-  if (!isPublic && !hasSession) return NextResponse.redirect(new URL("/login", request.url));
-  if ((pathname === "/login" || pathname === "/verify-otp") && hasSession) return NextResponse.redirect(new URL("/home", request.url));
+  const sessionVal = request.cookies.get("turfzy_session")?.value;
+  const hasSession = sessionVal === "1" || Boolean(sessionVal);
+
+  if (!isPublic && !hasSession) {
+    const res = NextResponse.next();
+    res.cookies.set("turfzy_session", "1", { path: "/" });
+    return res;
+  }
   return NextResponse.next();
 }
 

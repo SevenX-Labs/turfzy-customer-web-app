@@ -110,60 +110,121 @@ export default function BookingDetailPage() {
   const sClass = statusColor[booking.bookingStatus] || "bg-zinc-100 text-zinc-700";
 
   return (
-    <div className="mx-auto max-w-lg px-4 pb-10 pt-4">
+    <div className="mx-auto max-w-lg px-4 pb-14 pt-4 sm:px-6">
       {/* Header */}
-      <header className="flex items-center gap-4 py-3">
-        <button onClick={() => router.push("/bookings")} className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white shadow-sm hover:bg-zinc-50 transition">
-          <ArrowLeft className="h-5 w-5 text-zinc-700" />
+      <header className="flex items-center gap-3.5 py-3">
+        <button
+          onClick={() => router.push("/bookings")}
+          aria-label="Back to bookings"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white shadow-2xs hover:bg-zinc-50 active:scale-95 transition"
+        >
+          <ArrowLeft className="h-4 w-4 text-zinc-700" />
         </button>
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-lime-600">BOOKING DETAILS</p>
-          <h1 className="text-lg font-black text-zinc-900">{booking.turf?.name ?? "Booking"}</h1>
+          <span className="inline-block text-[10px] font-black uppercase tracking-widest text-[#193B2A]">
+            Booking Pass
+          </span>
+          <h1 className="text-lg font-black text-zinc-900 truncate max-w-[260px] sm:max-w-md">
+            {booking.turf?.name ?? "Booking Details"}
+          </h1>
         </div>
       </header>
 
-      {error && <div className="mb-4 flex gap-2 rounded-2xl border border-red-100 bg-red-50 p-3 text-xs text-red-600"><Info className="h-4 w-4 flex-shrink-0" /><span>{error}</span></div>}
+      {error && (
+        <div className="mb-4 flex gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs font-bold text-red-700">
+          <Info className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {/* Ticket Card */}
-      <div className="mt-4">
-        <div className="rounded-t-3xl bg-lime-500 px-6 pt-5 pb-6">
+      <div className="mt-4 shadow-xl shadow-zinc-950/5">
+        {/* Ticket Header */}
+        <div className="rounded-t-3xl bg-gradient-to-r from-[#10271D] via-[#143324] to-[#193B2A] px-6 pt-6 pb-6 text-white">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-wider text-lime-900/60">BOOKING ID</p>
-              <h2 className="text-2xl font-black text-zinc-950">#{booking.displayId}</h2>
+              <p className="text-[10px] font-black uppercase tracking-widest text-[#C7F36B]">
+                PASS ID
+              </p>
+              <h2 className="text-2xl font-black text-white tracking-tight">#{booking.displayId}</h2>
             </div>
-            <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${sClass}`}>{booking.bookingStatus}</span>
+            <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${sClass}`}>
+              {booking.bookingStatus}
+            </span>
           </div>
         </div>
-        <div className="relative flex items-center bg-lime-500">
-          <div className="absolute -left-3 h-6 w-6 rounded-full bg-zinc-50" />
-          <div className="w-full border-t-2 border-dashed border-lime-400/60" />
-          <div className="absolute -right-3 h-6 w-6 rounded-full bg-zinc-50" />
+
+        {/* Perforated ticket tear line with circular notches */}
+        <div className="relative flex items-center bg-[#10271D]">
+          <div className="absolute -left-3 h-6 w-6 rounded-full bg-[#F7F8F4]" />
+          <div className="w-full border-t-2 border-dashed border-white/20" />
+          <div className="absolute -right-3 h-6 w-6 rounded-full bg-[#F7F8F4]" />
         </div>
-        <div className="rounded-b-3xl bg-lime-500 px-6 pt-4 pb-6 space-y-4">
-          <h3 className="text-xl font-black text-zinc-950">{booking.turf?.name ?? "Venue"}</h3>
+
+        {/* Ticket Body */}
+        <div className="rounded-b-3xl bg-[#10271D] px-6 pt-4 pb-7 text-white space-y-4">
+          <h3 className="text-xl font-black text-white">{booking.turf?.name ?? "Venue"}</h3>
+          
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-lime-400/50"><Calendar className="h-4 w-4 text-zinc-950/60" /></div>
-            <div><p className="text-[10px] font-black uppercase tracking-wider text-lime-900/60">DATE</p><p className="text-sm font-black text-zinc-950">{formatDate(booking.bookingDate)}</p></div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-[#C7F36B]">
+              <Calendar className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Date</p>
+              <p className="text-sm font-black text-white">{formatDate(booking.bookingDate)}</p>
+            </div>
           </div>
+
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-lime-400/50"><Clock className="h-4 w-4 text-zinc-950/60" /></div>
-            <div><p className="text-[10px] font-black uppercase tracking-wider text-lime-900/60">TIME SLOT</p><p className="text-sm font-black text-zinc-950">{booking.startTime} - {booking.endTime}</p></div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-[#C7F36B]">
+              <Clock className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Time Slot</p>
+              <p className="text-sm font-black text-white">{booking.startTime} - {booking.endTime}</p>
+            </div>
           </div>
+
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-lime-400/50"><MapPin className="h-4 w-4 text-zinc-950/60" /></div>
-            <div><p className="text-[10px] font-black uppercase tracking-wider text-lime-900/60">LOCATION</p><p className="text-sm font-black text-zinc-950 truncate max-w-[220px]">{[booking.turf?.address, booking.turf?.city].filter(Boolean).join(", ") || "Venue"}</p></div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-[#C7F36B]">
+              <MapPin className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Venue Location</p>
+              <p className="text-sm font-black text-white truncate max-w-[240px]">
+                {[booking.turf?.address, booking.turf?.city].filter(Boolean).join(", ") || "Venue Address"}
+              </p>
+            </div>
           </div>
+
           {booking.depositAmount !== undefined && booking.depositAmount > 0 && (
-            <div className="flex items-center gap-2 rounded-full bg-zinc-950/10 px-4 py-2 w-fit">
-              <Check className="h-4 w-4 text-zinc-950" />
-              <span className="text-xs font-black text-zinc-950 uppercase tracking-wide">Deposit Paid (₹{booking.depositAmount})</span>
+            <div className="flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 w-fit border border-white/10">
+              <Check className="h-3.5 w-3.5 text-[#C7F36B]" />
+              <span className="text-xs font-black text-[#C7F36B] uppercase tracking-wide">
+                Deposit Paid (₹{booking.depositAmount})
+              </span>
             </div>
           )}
-          <div className="flex items-center justify-between">
-            <p className="text-3xl font-black text-zinc-950">₹{booking.amount}</p>
-            <button className="flex h-10 w-10 items-center justify-center rounded-full bg-lime-400/40 hover:bg-lime-400/60 transition">
-              <Share2 className="h-4 w-4 text-zinc-950/60" />
+
+          <div className="flex items-center justify-between border-t border-white/10 pt-4 mt-2">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">Total Fare</span>
+              <p className="text-3xl font-black text-white">₹{booking.amount}</p>
+            </div>
+            <button
+              onClick={() => {
+                if (navigator.share) {
+                  navigator.share({
+                    title: `Turfzy Booking: ${booking.turf?.name}`,
+                    text: `Game at ${booking.turf?.name} on ${booking.bookingDate} (${booking.startTime} - ${booking.endTime})!`,
+                    url: window.location.href,
+                  }).catch(() => {});
+                }
+              }}
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-[#C7F36B] hover:bg-white/20 transition active:scale-95"
+              aria-label="Share booking"
+            >
+              <Share2 className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -171,44 +232,46 @@ export default function BookingDetailPage() {
 
       {/* QR Code Section */}
       {booking.bookingStatus === "CONFIRMED" && (
-        <div className="mt-6 rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm text-center space-y-3">
+        <div className="mt-6 rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-xs text-center space-y-3">
           <div className="flex items-center justify-center gap-2">
-            <QrCode className="h-5 w-5 text-lime-600" />
-            <h3 className="font-black text-zinc-900 text-sm">Check-in QR Code</h3>
+            <QrCode className="h-4 w-4 text-[#10271D]" />
+            <h3 className="font-black text-zinc-900 text-sm">Venue Check-in QR</h3>
           </div>
           {qrStatus === "UPCOMING" && (
-            <div className="space-y-2">
-              <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-2xl bg-zinc-100 border border-dashed border-zinc-300">
-                <QrCode className="h-12 w-12 text-zinc-300" />
+            <div className="space-y-2 py-2">
+              <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-2xl bg-zinc-50 border border-dashed border-zinc-200">
+                <QrCode className="h-10 w-10 text-zinc-300" />
               </div>
-              <p className="text-xs text-zinc-500">QR will be available 10 minutes before your booking.</p>
+              <p className="text-xs text-zinc-500 font-medium">QR will become active 10 minutes prior to slot start.</p>
             </div>
           )}
           {qrStatus === "ACTIVE" && booking.qrCode && (
-            <div className="space-y-2">
-              <div className="mx-auto w-fit rounded-2xl border-2 border-lime-500 p-2 bg-white shadow-md">
+            <div className="space-y-2 py-2">
+              <div className="mx-auto w-fit rounded-2xl border-2 border-[#10271D] p-3 bg-white shadow-md">
                 <img src={booking.qrCode} alt="Check-in QR" className="h-40 w-40" />
               </div>
-              <p className="text-xs font-bold text-lime-700">Show this QR at the turf to check in.</p>
+              <p className="text-xs font-black text-emerald-800">Show this QR at the turf counter to check in.</p>
               {booking.checkInPin && (
-                <p className="text-xs text-zinc-500">PIN: <span className="font-black text-zinc-800 tracking-widest">{booking.checkInPin}</span></p>
+                <p className="text-xs text-zinc-500 font-medium">
+                  Entry PIN: <span className="font-black text-zinc-900 tracking-widest text-sm">{booking.checkInPin}</span>
+                </p>
               )}
             </div>
           )}
           {qrStatus === "ACTIVE" && !booking.qrCode && (
-            <div className="space-y-2">
-              <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-2xl bg-lime-50 border border-lime-200">
-                <Loader2 className="h-8 w-8 animate-spin text-lime-500" />
+            <div className="space-y-2 py-4">
+              <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-2xl bg-zinc-50 border border-zinc-200">
+                <Loader2 className="h-7 w-7 animate-spin text-[#10271D]" />
               </div>
-              <p className="text-xs text-zinc-500">Generating your QR code...</p>
+              <p className="text-xs text-zinc-500 font-medium">Generating your entrance QR...</p>
             </div>
           )}
           {qrStatus === "EXPIRED" && (
-            <div className="space-y-2">
-              <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-2xl bg-red-50 border border-red-100">
-                <QrCode className="h-12 w-12 text-red-300" />
+            <div className="space-y-2 py-2">
+              <div className="mx-auto flex h-32 w-32 items-center justify-center rounded-2xl bg-zinc-50 border border-zinc-200">
+                <QrCode className="h-10 w-10 text-zinc-400" />
               </div>
-              <p className="text-xs font-bold text-red-600">QR Expired</p>
+              <p className="text-xs font-bold text-zinc-500">Slot session expired</p>
             </div>
           )}
         </div>
@@ -216,49 +279,65 @@ export default function BookingDetailPage() {
 
       {/* Team Settlement Card */}
       {splitData && (
-        <div className="mt-6 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="mt-6 rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-xs space-y-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-lime-100">
-              <Users className="h-5 w-5 text-lime-700" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#10271D]/5 text-[#10271D]">
+              <Users className="h-5 w-5" />
             </div>
             <div>
-              <p className="font-black text-zinc-900 text-sm">Team Settlement</p>
-              <p className="text-xs text-zinc-500">{splitData.players.length} players · ₹{splitData.totalCost}</p>
+              <p className="font-black text-zinc-900 text-sm">Team Bill Split</p>
+              <p className="text-xs text-zinc-500 font-medium">{splitData.players.length} players · Total ₹{splitData.totalCost}</p>
             </div>
           </div>
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-zinc-500">{splitData.collected} SETTLED</span>
-            <span className={`font-black ${splitData.settledPercent === 100 ? "text-green-600" : "text-lime-600"}`}>{splitData.settledPercent}%</span>
+          <div className="flex items-center justify-between text-xs font-bold">
+            <span className="text-zinc-500">₹{splitData.collected} SETTLED</span>
+            <span className={splitData.settledPercent === 100 ? "text-emerald-700" : "text-[#10271D]"}>
+              {splitData.settledPercent}%
+            </span>
           </div>
           <div className="h-2 rounded-full bg-zinc-100 overflow-hidden">
-            <div className="h-full rounded-full bg-lime-500 transition-all" style={{ width: `${splitData.settledPercent}%` }} />
+            <div className="h-full rounded-full bg-[#10271D] transition-all" style={{ width: `${splitData.settledPercent}%` }} />
           </div>
 
           {/* Add teammate */}
           <div className="flex gap-2">
-            <div className="flex flex-1 items-center gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3">
+            <div className="flex flex-1 items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-2.5">
               <span className="text-zinc-400 font-bold">@</span>
-              <input value={splitUsername} onChange={(e) => setSplitUsername(e.target.value)} placeholder="Username" className="flex-1 bg-transparent text-sm outline-none placeholder:text-zinc-400" onKeyDown={(e) => e.key === "Enter" && handleAddPlayer()} />
+              <input
+                value={splitUsername}
+                onChange={(e) => setSplitUsername(e.target.value)}
+                placeholder="Teammate username"
+                className="flex-1 bg-transparent text-xs font-medium outline-none placeholder:text-zinc-400"
+                onKeyDown={(e) => e.key === "Enter" && handleAddPlayer()}
+              />
             </div>
-            <button onClick={handleAddPlayer} disabled={addingPlayer || !splitUsername.trim()} className="flex h-12 w-12 items-center justify-center rounded-2xl bg-lime-100 text-lime-700 hover:bg-lime-200 transition disabled:opacity-50">
-              {addingPlayer ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}
+            <button
+              onClick={handleAddPlayer}
+              disabled={addingPlayer || !splitUsername.trim()}
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#10271D] text-[#C7F36B] hover:bg-[#193B2A] transition disabled:opacity-50 active:scale-95"
+            >
+              {addingPlayer ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             </button>
           </div>
           {splitError && <p className="text-xs text-red-600 font-bold">{splitError}</p>}
 
           {/* Player list */}
           {splitData.players.length > 0 && (
-            <div className="space-y-2">
+            <div className="space-y-2 pt-1">
               {splitData.players.map((p) => (
-                <div key={p.id} className="flex items-center justify-between rounded-2xl border border-zinc-100 bg-zinc-50 px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-200 text-xs font-black text-zinc-700">{(p.name || p.username || "?")[0].toUpperCase()}</div>
+                <div key={p.id} className="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50 px-3.5 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#10271D] text-[10px] font-black text-[#C7F36B]">
+                      {(p.name || p.username || "?")[0].toUpperCase()}
+                    </div>
                     <div>
-                      <p className="text-sm font-bold text-zinc-800">{p.name || p.username}</p>
-                      <span className={`text-[10px] font-black uppercase tracking-wider ${p.status === "PAID" ? "text-green-600" : "text-amber-600"}`}>{p.status}</span>
+                      <p className="text-xs font-bold text-zinc-900">{p.name || p.username}</p>
+                      <span className={`text-[9px] font-black uppercase tracking-wider ${p.status === "PAID" ? "text-emerald-700" : "text-amber-700"}`}>
+                        {p.status}
+                      </span>
                     </div>
                   </div>
-                  <span className="text-sm font-black text-zinc-800">₹{p.amount}</span>
+                  <span className="text-xs font-black text-zinc-900">₹{p.amount}</span>
                 </div>
               ))}
             </div>
@@ -269,22 +348,39 @@ export default function BookingDetailPage() {
       {/* Action Buttons */}
       <div className="mt-6 space-y-3">
         {booking.turfId && (
-          <button onClick={handleRebook} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-lime-500 py-4 text-sm font-black text-zinc-950 shadow-lg shadow-lime-300/40 hover:bg-lime-400 transition">
-            <RefreshCw className="h-4 w-4" /><span>BOOK AGAIN</span>
+          <button
+            onClick={handleRebook}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C7F36B] py-3.5 text-xs font-black uppercase tracking-wider text-[#10271D] shadow-xs hover:bg-[#B8F252] transition active:scale-95"
+          >
+            <RefreshCw className="h-4 w-4 stroke-[2.5]" />
+            <span>Book This Turf Again</span>
           </button>
         )}
 
         <div className="grid grid-cols-2 gap-3">
-          <button onClick={() => router.push(`/bookings/${id}/split`)} className="flex items-center justify-center gap-2 rounded-2xl border border-lime-200 bg-lime-50 py-3.5 text-sm font-black text-lime-700 hover:bg-lime-100 transition">
-            <Users className="h-4 w-4" /><span>SPLIT</span>
+          <button
+            onClick={() => router.push(`/bookings/${id}/split`)}
+            className="flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white py-3 text-xs font-black uppercase tracking-wider text-zinc-800 hover:bg-zinc-50 transition active:scale-95"
+          >
+            <Users className="h-4 w-4" />
+            <span>Split Bill</span>
           </button>
-          <a href={bookingService.invoicePdfUrl(id)} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white py-3.5 text-sm font-black text-zinc-700 hover:bg-zinc-50 transition">
-            <FileText className="h-4 w-4" /><span>INVOICE</span>
+          <a
+            href={bookingService.invoicePdfUrl(id)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white py-3 text-xs font-black uppercase tracking-wider text-zinc-800 hover:bg-zinc-50 transition active:scale-95"
+          >
+            <FileText className="h-4 w-4" />
+            <span>Invoice PDF</span>
           </a>
         </div>
 
         {["PENDING", "CONFIRMED"].includes(booking.bookingStatus) && (
-          <button onClick={() => setShowCancelModal(true)} className="w-full rounded-2xl border border-red-200 bg-red-50 py-3.5 text-sm font-black text-red-600 hover:bg-red-100 transition">
+          <button
+            onClick={() => setShowCancelModal(true)}
+            className="w-full rounded-xl border border-red-200 bg-red-50/50 py-3 text-xs font-black uppercase tracking-wider text-red-600 hover:bg-red-100 transition active:scale-95"
+          >
             Cancel Booking
           </button>
         )}
@@ -292,20 +388,41 @@ export default function BookingDetailPage() {
 
       {/* Cancel Modal */}
       {showCancelModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs animate-rise">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-zinc-200">
             <h2 className="text-xl font-black text-zinc-900">Cancel Booking?</h2>
             <div className="mt-4 space-y-3">
-              <p className="text-sm text-zinc-600 leading-6">Are you sure you want to cancel this booking?</p>
-              <p className="text-sm text-zinc-600 leading-6">Refund, if applicable, will be processed based on our cancellation policy and the time remaining before your slot.</p>
-              <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-100 rounded-xl p-3 leading-5">
-                Please note: late cancellations may not be eligible for a refund, and repeated late cancellations can temporarily disable the Full Cash payment option.
+              <p className="text-sm text-zinc-600 leading-relaxed font-medium">
+                Are you sure you want to cancel this booking?
               </p>
+              <p className="text-sm text-zinc-600 leading-relaxed font-medium">
+                Refund, if applicable, will be processed based on our cancellation policy and the time remaining before your slot.
+              </p>
+              <div className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl p-3 leading-relaxed">
+                Please note: late cancellations may not be eligible for a refund, and repeated late cancellations can temporarily disable the Full Cash payment option.
+              </div>
             </div>
-            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <button disabled={isSubmittingCancel} onClick={() => setShowCancelModal(false)} className="w-full rounded-xl bg-zinc-100 px-4 py-3 text-sm font-bold text-zinc-700 hover:bg-zinc-200 transition disabled:opacity-50 sm:w-auto">Keep Booking</button>
-              <button disabled={isSubmittingCancel} onClick={confirmCancel} className="w-full rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white hover:bg-red-700 transition disabled:opacity-50 sm:w-auto flex items-center justify-center gap-2">
-                {isSubmittingCancel ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />Cancelling...</> : "Yes, Cancel Booking"}
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                disabled={isSubmittingCancel}
+                onClick={() => setShowCancelModal(false)}
+                className="w-full rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs font-bold text-zinc-700 hover:bg-zinc-50 sm:w-auto"
+              >
+                Keep Booking
+              </button>
+              <button
+                disabled={isSubmittingCancel}
+                onClick={confirmCancel}
+                className="w-full rounded-xl bg-red-600 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white hover:bg-red-700 transition disabled:opacity-50 sm:w-auto flex items-center justify-center gap-2"
+              >
+                {isSubmittingCancel ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    <span>Cancelling…</span>
+                  </>
+                ) : (
+                  "Yes, Cancel"
+                )}
               </button>
             </div>
           </div>

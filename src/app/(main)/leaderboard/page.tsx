@@ -7,8 +7,7 @@ import { Spinner } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { 
   Trophy, Flame, Clock, Award, Star, RefreshCw, 
-  ChevronRight, Play, Sparkles, ShieldAlert, Info,
-  Search, ShieldAlert as AlertIcon
+  Play, Sparkles, ShieldAlert, Info, ShieldCheck
 } from "lucide-react";
 
 interface LeaderboardUser {
@@ -96,7 +95,6 @@ export default function LeaderboardPage() {
   // Listen to the custom gamification-update event dispatched from AppShell
   useEffect(() => {
     const handleGamificationUpdate = () => {
-      // Reload stats silently in the background
       fetchOverallStats(true);
       fetchFilteredLeaderboard();
     };
@@ -112,7 +110,7 @@ export default function LeaderboardPage() {
       <div className="grid min-h-[60vh] place-items-center">
         <div className="flex flex-col items-center gap-3">
           <Spinner />
-          <p className="text-sm text-zinc-500 font-medium">Crunching your play stats...</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">Loading Player Arena...</p>
         </div>
       </div>
     );
@@ -123,43 +121,54 @@ export default function LeaderboardPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-      {/* Page Header */}
-      <header className="mb-8 flex items-center justify-between">
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
+      {/* ========================================================= */}
+      {/* 1. PAGE HEADER                                            */}
+      {/* ========================================================= */}
+      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-widest text-lime-600">GAMIFICATION</p>
-          <h1 className="text-2xl sm:text-3xl font-black text-zinc-900 tracking-tight">Player Arena</h1>
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#174E36]">
+            <Trophy className="h-3.5 w-3.5 text-[#16803C]" />
+            <span>Player Arena &amp; Rankings</span>
+          </div>
+          <h1 className="mt-1 font-heading text-[26px] sm:text-[30px] lg:text-[34px] font-extrabold tracking-tight text-[#1C1C1C] leading-[1.2]">
+            Player Leaderboard
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-[#525252] leading-relaxed">
+            Track your progress, build streaks, and see how you rank across city players.
+          </p>
         </div>
+
         <button
           onClick={() => {
             fetchOverallStats();
             fetchFilteredLeaderboard();
-            toast("Stats Refreshed", "success", "Your stats are up to date.");
+            toast("Stats Refreshed", "success", "Your standings are up to date.");
           }}
-          className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-bold text-zinc-700 shadow-sm transition hover:bg-zinc-50 active:scale-95"
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7E3] bg-white px-4 py-2.5 text-sm font-semibold text-[#1C1C1C] shadow-2xs transition hover:bg-[#F7F8F6] active:scale-95"
         >
-          <RefreshCw className="h-4 w-4" />
-          <span className="hidden sm:inline">Refresh</span>
+          <RefreshCw className="h-3.5 w-3.5 text-[#525252]" />
+          <span>Refresh Stats</span>
         </button>
       </header>
 
       {/* Inactivity Penalty Banner */}
       {stats?.inactivityPenaltyApplied && stats.penaltyReason && (
-        <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-orange-200 bg-orange-50 p-4 shadow-sm animate-in slide-in-from-top duration-300">
+        <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-2xs">
           <div className="flex gap-3">
-            <div className="mt-0.5 rounded-full bg-orange-100 p-1.5 text-orange-600 flex-shrink-0">
-              <ShieldAlert className="h-5 w-5" />
+            <div className="mt-0.5 rounded-xl bg-amber-100 p-2 text-[#D97706] shrink-0">
+              <ShieldAlert className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-sm font-black text-orange-950">Inactivity Penalty Applied</h3>
-              <p className="mt-0.5 text-xs text-orange-900/80 leading-relaxed">{stats.penaltyReason}</p>
+              <h3 className="text-xs font-bold text-amber-950">Inactivity Notice</h3>
+              <p className="mt-0.5 text-xs text-amber-900 leading-relaxed">{stats.penaltyReason}</p>
             </div>
           </div>
           <button
             onClick={() => setShowPenaltyModal(true)}
-            className="text-xs font-bold text-orange-950 underline hover:text-orange-800 flex-shrink-0"
+            className="text-xs font-semibold text-amber-950 underline hover:text-amber-800 shrink-0"
           >
-            Why did this happen?
+            Policy details
           </button>
         </div>
       )}
@@ -167,204 +176,234 @@ export default function LeaderboardPage() {
       {/* Main Grid: Left Column for Personal Stats, Right Column for Leaderboard */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Side: Stats and Nudges (5 cols) */}
-        <section className="lg:col-span-5 space-y-6">
+        <section className="lg:col-span-5 space-y-4">
           {/* Nudge Banner Card */}
-          <div className="relative overflow-hidden rounded-3xl bg-zinc-950 p-6 text-white shadow-xl">
-            <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-gradient-to-br from-lime-400 to-lime-600 opacity-20 blur-2xl" />
-            <div className="relative z-10 space-y-4">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-lime-400">
-                <Sparkles className="h-3 w-3" />
-                <span>NUDGE OF THE DAY</span>
-              </div>
-              <p className="text-lg font-black leading-snug tracking-tight text-zinc-50">
-                {stats?.nudge || "Keep playing to rank up and maintain your streak! 🔥"}
-              </p>
-              <button
-                onClick={handleBookNow}
-                className="flex items-center gap-2 rounded-xl bg-lime-400 px-4 py-2.5 text-xs font-black text-zinc-950 hover:bg-lime-300 transition active:scale-95"
-              >
-                <span>BOOK A GAME</span>
-                <Play className="h-3 w-3 fill-zinc-950" />
-              </button>
+          <div className="rounded-2xl border border-[#E5E7E3] bg-white p-5 shadow-2xs">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EAF7E3] text-[#174E36]">
+                <Sparkles className="h-4 w-4 stroke-[2]" />
+              </span>
+              <span className="text-xs font-bold text-[#174E36]">
+                Match Day Tip
+              </span>
             </div>
+
+            <p className="mt-3 font-heading text-[16px] sm:text-[17px] font-bold leading-snug text-[#1C1C1C]">
+              {stats?.nudge || "Keep playing to rank up and maintain your streak!"}
+            </p>
+
+            <button
+              onClick={handleBookNow}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#174E36] px-4 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:bg-[#123e2b] active:scale-95"
+            >
+              <span>Book a Game Now</span>
+              <Play className="h-3 w-3 fill-white" />
+            </button>
           </div>
 
-          {/* Stats Grid */}
-          <div className="grid grid-cols-2 gap-4">
-            {/* Streak Card */}
-            <div className="group relative overflow-hidden rounded-3xl border border-orange-100 bg-orange-50/50 p-5 transition hover:shadow-md">
-              <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-orange-200/20 blur-xl group-hover:scale-125 transition duration-500" />
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
-                <Flame className="h-5 w-5 fill-orange-500 stroke-none" />
+          {/* Unified Personal Statistics Cards */}
+          <div className="grid grid-cols-2 gap-3">
+            {/* Rank Card */}
+            <div className="rounded-2xl border border-[#E5E7E3] bg-white p-4 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF7E3] text-[#174E36]">
+                <Trophy className="h-4 w-4 stroke-[2]" />
               </div>
-              <p className="mt-4 text-2xl sm:text-3xl font-black text-zinc-900">{stats?.streak ?? 0} Days</p>
-              <p className="mt-1 text-[10px] font-black uppercase tracking-wider text-orange-700">Active Streak</p>
-            </div>
-
-            {/* Points Card */}
-            <div className="group relative overflow-hidden rounded-3xl border border-lime-200 bg-lime-50/30 p-5 transition hover:shadow-md">
-              <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-lime-200/20 blur-xl group-hover:scale-125 transition duration-500" />
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-lime-100 text-lime-700">
-                <Trophy className="h-5 w-5" />
-              </div>
-              <p className="mt-4 text-2xl sm:text-3xl font-black text-zinc-900">{stats?.points ?? 0} Pts</p>
-              <p className="mt-1 text-[10px] font-black uppercase tracking-wider text-lime-700">Total Points</p>
-            </div>
-
-            {/* Total Matches Card */}
-            <div className="group relative overflow-hidden rounded-3xl border border-zinc-200 bg-white p-5 transition hover:shadow-md">
-              <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-zinc-100 blur-xl group-hover:scale-125 transition duration-500" />
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-700">
-                <Award className="h-5 w-5" />
-              </div>
-              <p className="mt-4 text-2xl sm:text-3xl font-black text-zinc-900">{stats?.totalMatches ?? 0}</p>
-              <p className="mt-1 text-[10px] font-black uppercase tracking-wider text-zinc-500">Games Played</p>
-            </div>
-
-            {/* Total Hours Card */}
-            <div className="group relative overflow-hidden rounded-3xl border border-zinc-200 bg-white p-5 transition hover:shadow-md">
-              <div className="absolute -right-4 -top-4 h-16 w-16 rounded-full bg-zinc-100 blur-xl group-hover:scale-125 transition duration-500" />
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-700">
-                <Clock className="h-5 w-5" />
-              </div>
-              <p className="mt-4 text-2xl sm:text-3xl font-black text-zinc-900">
-                {stats?.totalHours !== undefined ? (stats.totalHours % 1 === 0 ? stats.totalHours : stats.totalHours.toFixed(1)) : 0}h
+              <p className="mt-3 font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C1C1C] tabular-nums font-data">
+                #{stats?.leaderboard?.currentUser?.rank ?? "—"}
               </p>
-              <p className="mt-1 text-[10px] font-black uppercase tracking-wider text-zinc-500">Total Hours</p>
+              <p className="mt-0.5 text-xs font-medium text-[#525252]">Current Rank</p>
+            </div>
+
+            {/* Total Points */}
+            <div className="rounded-2xl border border-[#E5E7E3] bg-white p-4 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF7E3] text-[#174E36]">
+                <Star className="h-4 w-4 stroke-[2]" />
+              </div>
+              <p className="mt-3 font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-[#174E36] tabular-nums font-data">
+                {stats?.points ?? 0}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-[#525252]">Total Points</p>
+            </div>
+
+            {/* Matches Played */}
+            <div className="rounded-2xl border border-[#E5E7E3] bg-white p-4 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F7F8F6] text-[#525252]">
+                <Award className="h-4 w-4 stroke-[2]" />
+              </div>
+              <p className="mt-3 font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C1C1C] tabular-nums font-data">
+                {stats?.totalMatches ?? 0}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-[#525252]">Games Played</p>
+            </div>
+
+            {/* Active Streak */}
+            <div className="rounded-2xl border border-[#E5E7E3] bg-white p-4 shadow-2xs">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-[#D97706]">
+                <Flame className="h-4 w-4 stroke-[2]" />
+              </div>
+              <p className="mt-3 font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1C1C1C] tabular-nums font-data">
+                {stats?.streak ?? 0} <span className="text-xs font-semibold text-[#525252] font-sans">days</span>
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-[#525252]">Active Streak</p>
             </div>
           </div>
 
           {/* Gamification Rules Link Banner */}
-          <div className="rounded-3xl border border-zinc-200 bg-white p-4.5 shadow-sm flex items-center justify-between transition hover:shadow-md">
+          <div className="rounded-2xl border border-[#E5E7E3] bg-white p-4 shadow-2xs flex items-center justify-between">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-lime-100 text-lime-700 flex-shrink-0">
-                <Info className="h-5 w-5" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F7F8F6] text-[#174E36] shrink-0">
+                <Info className="h-4 w-4 stroke-[2]" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-black text-zinc-900">How to earn points?</p>
-                <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Click here to see the guidelines</p>
+                <p className="text-xs sm:text-sm font-semibold text-[#1C1C1C]">How points work?</p>
+                <p className="text-xs text-[#525252] truncate">Earn +10 pts on completed matches</p>
               </div>
             </div>
             <button
               onClick={() => setShowRulesModal(true)}
-              className="text-xs font-black text-lime-600 hover:text-lime-700 hover:underline flex-shrink-0"
+              className="text-xs sm:text-sm font-semibold text-[#174E36] hover:underline shrink-0 ml-2"
             >
-              See Guidance
+              View Rules
             </button>
           </div>
         </section>
 
         {/* Right Side: Leaderboard System (7 cols) */}
-        <section className="lg:col-span-7 space-y-6">
-          <div className="rounded-3xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
-            {/* Tabs Selector */}
-            <div className="border-b border-zinc-100 bg-zinc-50/50 p-2 flex gap-1">
-              <button
-                onClick={() => setSortBy("points")}
-                className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-3 text-xs font-black uppercase tracking-wider transition ${
-                  sortBy === "points"
-                    ? "bg-white text-zinc-950 shadow-sm border border-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-800 hover:bg-white/40"
-                }`}
-              >
-                <Trophy className={`h-4 w-4 ${sortBy === "points" ? "text-lime-600" : "text-zinc-400"}`} />
-                <span>Points</span>
-              </button>
+        <section className="lg:col-span-7">
+          <div className="overflow-hidden rounded-2xl border border-[#E5E7E3] bg-white shadow-2xs">
+            {/* Header + Tabs Selector */}
+            <div className="border-b border-[#E5E7E3] bg-[#F7F8F6] p-4">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h2 className="font-heading text-base font-bold text-[#1C1C1C]">City Rankings</h2>
+                  <p className="text-xs text-[#525252]">Live standings across active players</p>
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#16803C] bg-[#EAF7E3] px-2.5 py-1 rounded-full">
+                  <ShieldCheck className="h-3.5 w-3.5 stroke-[2]" />
+                  <span>Verified</span>
+                </div>
+              </div>
 
-              <button
-                onClick={() => setSortBy("totalMatches")}
-                className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-3 text-xs font-black uppercase tracking-wider transition ${
-                  sortBy === "totalMatches"
-                    ? "bg-white text-zinc-950 shadow-sm border border-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-800 hover:bg-white/40"
-                }`}
-              >
-                <Award className={`h-4 w-4 ${sortBy === "totalMatches" ? "text-lime-600" : "text-zinc-400"}`} />
-                <span>Matches</span>
-              </button>
+              {/* Sorting Tabs */}
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#E5E7E3]/60 p-1">
+                <button
+                  onClick={() => setSortBy("points")}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs sm:text-sm font-semibold transition-all ${
+                    sortBy === "points"
+                      ? "bg-[#174E36] text-white shadow-2xs"
+                      : "text-[#525252] hover:text-[#1C1C1C]"
+                  }`}
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  <span>Points</span>
+                </button>
 
-              <button
-                onClick={() => setSortBy("totalHours")}
-                className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-3 text-xs font-black uppercase tracking-wider transition ${
-                  sortBy === "totalHours"
-                    ? "bg-white text-zinc-950 shadow-sm border border-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-800 hover:bg-white/40"
-                }`}
-              >
-                <Clock className={`h-4 w-4 ${sortBy === "totalHours" ? "text-lime-600" : "text-zinc-400"}`} />
-                <span>Hours</span>
-              </button>
+                <button
+                  onClick={() => setSortBy("totalMatches")}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs sm:text-sm font-semibold transition-all ${
+                    sortBy === "totalMatches"
+                      ? "bg-[#174E36] text-white shadow-2xs"
+                      : "text-[#525252] hover:text-[#1C1C1C]"
+                  }`}
+                >
+                  <Award className="h-3.5 w-3.5" />
+                  <span>Matches</span>
+                </button>
+
+                <button
+                  onClick={() => setSortBy("totalHours")}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs sm:text-sm font-semibold transition-all ${
+                    sortBy === "totalHours"
+                      ? "bg-[#174E36] text-white shadow-2xs"
+                      : "text-[#525252] hover:text-[#1C1C1C]"
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>Hours</span>
+                </button>
+              </div>
             </div>
 
-            {/* Leaderboard Table / Content */}
-            <div className="p-4 sm:p-6 min-h-[350px] relative">
+            {/* Leaderboard Rows */}
+            <div className="p-3 sm:p-4 min-h-[340px] relative">
               {leaderboardLoading ? (
-                <div className="absolute inset-0 bg-white/70 grid place-items-center z-10">
+                <div className="absolute inset-0 bg-white/80 backdrop-blur-2xs grid place-items-center z-10">
                   <Spinner />
                 </div>
               ) : null}
 
               {leaderboardList.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center">
-                  <Award className="h-12 w-12 text-zinc-300 stroke-[1.5] mb-3" />
-                  <p className="font-bold text-zinc-800">No entries found</p>
-                  <p className="text-xs text-zinc-500 mt-1">Be the first to secure a spot!</p>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF7E3] text-[#174E36] mb-3">
+                    <Award className="h-6 w-6 stroke-[1.8]" />
+                  </div>
+                  <p className="font-heading text-sm font-semibold text-[#1C1C1C]">No rankings recorded yet</p>
+                  <p className="text-xs text-[#525252] mt-1">Book your first match to claim rank #1!</p>
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-1.5">
                   {leaderboardList.map((user, idx) => {
                     const rank = idx + 1;
-                    const isTop3 = rank <= 3;
                     const isCurrentUser = user.name === "You" || user.isCurrentUser;
-                    
-                    let rankBg = "bg-zinc-100 text-zinc-700";
-                    let rowBorder = "border-zinc-100";
-                    let rowBg = "bg-white";
 
+                    let rankBadge = "bg-[#F7F8F6] text-[#525252] border-[#E5E7E3]";
                     if (rank === 1) {
-                      rankBg = "bg-amber-100 text-amber-800 font-black";
-                      rowBg = "bg-amber-50/20";
-                      rowBorder = "border-amber-200/50";
+                      rankBadge = "bg-amber-100 text-amber-900 border-amber-300 font-bold";
                     } else if (rank === 2) {
-                      rankBg = "bg-slate-100 text-slate-800 font-black";
-                      rowBg = "bg-slate-50/20";
-                      rowBorder = "border-slate-200/50";
+                      rankBadge = "bg-slate-100 text-slate-800 border-slate-300 font-bold";
                     } else if (rank === 3) {
-                      rankBg = "bg-orange-100 text-orange-800 font-black";
-                      rowBg = "bg-orange-50/20";
-                      rowBorder = "border-orange-200/50";
+                      rankBadge = "bg-amber-50 text-amber-900 border-amber-200 font-bold";
                     }
 
                     return (
                       <div
                         key={idx}
-                        className={`flex items-center justify-between rounded-2xl border p-3.5 transition-all ${rowBg} ${rowBorder} ${
-                          isCurrentUser ? "ring-2 ring-lime-500 ring-offset-1 bg-lime-50/10" : "hover:border-zinc-300"
+                        className={`flex items-center justify-between rounded-xl border p-3 transition-colors ${
+                          isCurrentUser
+                            ? "border-[#174E36] bg-[#EAF7E3]/40"
+                            : "border-[#E5E7E3]/80 bg-white hover:bg-[#F7F8F6]"
                         }`}
                       >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          {/* Rank number or Crown */}
-                          <div className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold flex-shrink-0 ${rankBg}`}>
-                            {rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : rank}
+                        <div className="flex items-center gap-3 min-w-0">
+                          {/* Rank indicator */}
+                          <div
+                            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs font-bold tabular-nums font-data shrink-0 ${rankBadge}`}
+                          >
+                            {rank}
                           </div>
-                          
-                          {/* User Avatar & Name */}
+
+                          {/* Player details */}
                           <div className="min-w-0">
-                            <p className={`text-sm truncate ${isCurrentUser ? "font-black text-zinc-950" : "font-bold text-zinc-800"}`}>
+                            <p
+                              className={`text-xs sm:text-sm truncate ${
+                                isCurrentUser
+                                  ? "font-bold text-[#174E36]"
+                                  : "font-semibold text-[#1C1C1C]"
+                              }`}
+                            >
                               {isCurrentUser ? `${user.name} (You)` : user.name}
                             </p>
-                            <p className="text-[10px] text-zinc-400 font-semibold uppercase tracking-wider">
-                              {sortBy === "points" ? `${user.points} Points` : sortBy === "totalMatches" ? `${user.totalMatches || user.matches || 0} Matches` : `${user.totalHours || user.hours || 0} Hours`}
+                            <p className="text-xs text-[#525252] tabular-nums font-data">
+                              {sortBy === "points"
+                                ? `${user.points} Points`
+                                : sortBy === "totalMatches"
+                                ? `${user.totalMatches || user.matches || 0} Matches`
+                                : `${user.totalHours || user.hours || 0} Hours`}
                             </p>
                           </div>
                         </div>
 
-                        {/* Point Badge */}
-                        <div className="text-right flex-shrink-0">
-                          <span className={`text-sm font-black ${isTop3 ? "text-zinc-900" : "text-zinc-600"}`}>
+                        {/* Metric Value */}
+                        <div className="text-right shrink-0">
+                          <span className="font-heading text-xs sm:text-sm font-bold text-[#174E36] tabular-nums font-data">
                             {sortBy === "points" && `${user.points} pts`}
                             {sortBy === "totalMatches" && `${user.totalMatches || 0} games`}
-                            {sortBy === "totalHours" && `${(user.totalHours || 0) % 1 === 0 ? (user.totalHours || 0) : (user.totalHours || 0).toFixed(1)}h`}
+                            {sortBy === "totalHours" &&
+                              `${
+                                (user.totalHours || 0) % 1 === 0
+                                  ? user.totalHours || 0
+                                  : (user.totalHours || 0).toFixed(1)
+                              }h`}
                           </span>
                         </div>
                       </div>
@@ -374,24 +413,23 @@ export default function LeaderboardPage() {
               )}
             </div>
 
-            {/* Sticky Current User Rank Footer */}
+            {/* Compact Current User Rank Bar */}
             {stats?.leaderboard?.currentUser && (
-              <div className="bg-zinc-950 text-white p-4 sm:p-5 flex items-center justify-between border-t border-zinc-800">
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime-400 text-zinc-950 font-black text-xs">
+              <div className="bg-[#174E36] text-white p-3.5 sm:p-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#43B512] text-[#174E36] font-heading font-extrabold text-xs tabular-nums font-data shadow-2xs">
                     #{stats.leaderboard.currentUser.rank}
                   </div>
                   <div>
-                    <p className="text-sm font-black text-zinc-100">Your Standing</p>
-                    <p className="text-[10px] font-black uppercase tracking-wider text-lime-400">
+                    <p className="text-xs sm:text-sm font-bold text-white">Your Rank</p>
+                    <p className="text-xs text-[#EAF7E3] tabular-nums font-data">
                       {stats.leaderboard.currentUser.points} points overall
                     </p>
                   </div>
                 </div>
-                
-                {/* Status Indicator */}
-                <span className="rounded-full bg-white/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-300">
-                  {stats.leaderboard.currentUser.rank <= 10 ? "Top 10 Player 🏅" : "Challenger ⚡"}
+
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-[#EAF7E3]">
+                  {stats.leaderboard.currentUser.rank <= 10 ? "Top 10 Player" : "Challenger"}
                 </span>
               </div>
             )}
@@ -401,44 +439,46 @@ export default function LeaderboardPage() {
 
       {/* Inactivity Rules Modal */}
       {showPenaltyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-zinc-200 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center gap-3 text-orange-600">
-              <ShieldAlert className="h-6 w-6" />
-              <h2 className="text-lg font-black text-zinc-900">Inactivity Decay Policy</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[#E5E7E3] animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3 text-amber-700">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <h2 className="font-heading text-lg font-bold text-[#1C1C1C]">Inactivity Decay Policy</h2>
             </div>
             
-            <div className="mt-4 space-y-4">
-              <p className="text-sm text-zinc-600 leading-relaxed">
-                To maintain a fair and competitive leaderboard, Turfzy rewards active players. Here is why your stats were reduced:
+            <div className="mt-4 space-y-3.5">
+              <p className="text-sm text-[#525252] leading-relaxed">
+                To maintain a fair and competitive leaderboard, Turfzy rewards active players. Here is how decay functions:
               </p>
               
-              <div className="rounded-2xl bg-orange-50/50 p-4 border border-orange-100 space-y-3">
+              <div className="rounded-xl bg-amber-50/70 p-4 border border-amber-200 space-y-2.5">
                 <div className="flex items-start gap-2.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-orange-500 mt-2 flex-shrink-0" />
-                  <p className="text-xs text-orange-950 leading-relaxed">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-600 mt-2 shrink-0" />
+                  <p className="text-xs sm:text-sm text-amber-950 leading-relaxed">
                     <strong>5-Day Grace Rule:</strong> A streak remains active if you play a game within 5 days of your last session.
                   </p>
                 </div>
                 <div className="flex items-start gap-2.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-orange-500 mt-2 flex-shrink-0" />
-                  <p className="text-xs text-orange-950 leading-relaxed">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-600 mt-2 shrink-0" />
+                  <p className="text-xs sm:text-sm text-amber-950 leading-relaxed">
                     <strong>Progressive Decay:</strong> For every 5 consecutive days without completing a booking, your active streak decreases by 1. No points are deducted.
                   </p>
                 </div>
               </div>
 
-              <p className="text-xs text-zinc-500 leading-normal">
-                Book a new game today to stop the decay, rebuild your streak, and start earning points again!
+              <p className="text-xs sm:text-sm text-[#525252] leading-relaxed">
+                Book a new game to stop decay, rebuild your streak, and start earning bonus points again!
               </p>
             </div>
             
             <div className="mt-6 flex justify-end">
               <button
                 onClick={() => setShowPenaltyModal(false)}
-                className="w-full sm:w-auto rounded-xl bg-zinc-950 px-5 py-2.5 text-sm font-bold text-white hover:bg-zinc-800 transition active:scale-95"
+                className="w-full sm:w-auto rounded-xl bg-[#174E36] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#123e2b] transition active:scale-95 shadow-2xs"
               >
-                Got it, let's play!
+                Got it, let&apos;s play!
               </button>
             </div>
           </div>
@@ -447,37 +487,39 @@ export default function LeaderboardPage() {
 
       {/* How to Earn Points Rules Modal */}
       {showRulesModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-zinc-200 animate-in zoom-in-95 duration-200">
-            <div className="flex items-center gap-3 text-lime-600">
-              <Trophy className="h-6 w-6" />
-              <h2 className="text-lg font-black text-zinc-900">How to Earn Points</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[#E5E7E3] animate-in zoom-in-95 duration-200">
+            <div className="flex items-center gap-3 text-[#174E36]">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EAF7E3] text-[#174E36]">
+                <Trophy className="h-5 w-5" />
+              </div>
+              <h2 className="font-heading text-lg font-bold text-[#1C1C1C]">How to Earn Points</h2>
             </div>
             
-            <div className="mt-4 space-y-4">
-              <p className="text-sm text-zinc-600 leading-relaxed">
+            <div className="mt-4 space-y-3">
+              <p className="text-sm text-[#525252] leading-relaxed">
                 Earn points, build streaks, and climb the Turfzy leaderboard by playing regularly!
               </p>
               
-              <div className="space-y-3">
-                <div className="rounded-2xl bg-lime-50/50 p-4 border border-lime-100 flex items-start gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-lime-100 text-lime-700 text-xs font-bold flex-shrink-0">1</span>
-                  <div className="text-xs text-zinc-600 leading-relaxed">
-                    <strong className="text-zinc-800">Match Completion:</strong> Earn <strong className="text-lime-700">+10 Points</strong> and <strong className="text-lime-700">+1 Streak day</strong> on every completed booking. (Only 1 streak day increment per day).
+              <div className="space-y-2.5">
+                <div className="rounded-xl bg-[#EAF7E3]/60 p-3.5 border border-[#174E36]/20 flex items-start gap-3">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#174E36] text-white text-xs font-bold tabular-nums font-data shrink-0">1</span>
+                  <div className="text-xs sm:text-sm text-[#1C1C1C] leading-relaxed">
+                    <strong>Match Completion:</strong> Earn <strong className="text-[#174E36]">+10 Points</strong> and <strong className="text-[#174E36]">+1 Streak day</strong> on every completed booking.
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-orange-50/50 p-4 border border-orange-100 flex items-start gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-100 text-orange-700 text-xs font-bold flex-shrink-0">2</span>
-                  <div className="text-xs text-zinc-600 leading-relaxed">
-                    <strong className="text-zinc-800">5-Day Grace Rule:</strong> You must play at least once every 5 days. After 5 days of inactivity, your active streak drops by 1 progressively every 5 days. No points are deducted.
+                <div className="rounded-xl bg-amber-50/70 p-3.5 border border-amber-200 flex items-start gap-3">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-200 text-amber-900 text-xs font-bold tabular-nums font-data shrink-0">2</span>
+                  <div className="text-xs sm:text-sm text-[#1C1C1C] leading-relaxed">
+                    <strong>5-Day Grace Rule:</strong> Play at least once every 5 days to preserve streak progression.
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-red-50/50 p-4 border border-red-100 flex items-start gap-3">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-red-100 text-red-700 text-xs font-bold flex-shrink-0">3</span>
-                  <div className="text-xs text-zinc-600 leading-relaxed">
-                    <strong className="text-zinc-800">Penalties:</strong> Cancelling a booking deducts <strong className="text-red-700">-2 Points</strong>. Missing a game entirely (No Show) deducts <strong className="text-red-700">-5 Points</strong>.
+                <div className="rounded-xl bg-red-50/70 p-3.5 border border-red-200 flex items-start gap-3">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-red-200 text-red-900 text-xs font-bold tabular-nums font-data shrink-0">3</span>
+                  <div className="text-xs sm:text-sm text-[#1C1C1C] leading-relaxed">
+                    <strong>Penalties:</strong> Cancelling deducts <strong className="text-red-700">-2 Pts</strong>. No Show deducts <strong className="text-red-700">-5 Pts</strong>.
                   </div>
                 </div>
               </div>
@@ -486,7 +528,7 @@ export default function LeaderboardPage() {
             <div className="mt-6 flex justify-end">
               <button
                 onClick={() => setShowRulesModal(false)}
-                className="w-full sm:w-auto rounded-xl bg-zinc-950 px-5 py-2.5 text-sm font-bold text-white hover:bg-zinc-800 transition active:scale-95"
+                className="w-full sm:w-auto rounded-xl bg-[#174E36] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#123e2b] transition active:scale-95 shadow-2xs"
               >
                 Close Guidance
               </button>

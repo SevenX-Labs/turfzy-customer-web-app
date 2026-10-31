@@ -527,38 +527,44 @@ function BookSlotInner() {
   const allowedPreferences = turf.paymentPreferences || ["FULL_ONLINE", "ADVANCE_PAYMENT", "FULL_CASH"];
 
   return (
-    <div className="mx-auto max-w-3xl p-4 pb-28 md:p-6 md:pb-32">
+    <div className="mx-auto max-w-3xl px-4 py-5 pb-32 sm:px-6 sm:pb-36">
       {/* 1. Header Toolbar */}
-      <header className="flex items-center gap-4 py-4">
+      <header className="flex items-center gap-3.5 py-3">
         <button
           onClick={handleBack}
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white shadow-sm hover:bg-zinc-50 transition-colors"
+          aria-label="Back"
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7E3] bg-white shadow-2xs hover:bg-[#F7F8F6] active:scale-95 transition"
         >
-          <ArrowLeft className="h-5 w-5 text-zinc-700" />
+          <ArrowLeft className="h-4 w-4 text-[#1C1C1C]" />
         </button>
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-lime-600">
-            {step === "SLOT" ? "BOOKING" : "CHECKOUT"}
-          </p>
-          <h1 className="text-xl font-black tracking-tight text-zinc-900">
-            {step === "SLOT" ? turf.name : "Confirmation"}
+          <span className="inline-block text-xs font-semibold text-[#174E36]">
+            {step === "SLOT" ? "Step 1: Select Slots" : "Step 2: Checkout"}
+          </span>
+          <h1 className="font-heading text-xl sm:text-2xl font-bold tracking-tight text-[#1C1C1C]">
+            {step === "SLOT" ? turf.name : "Booking Confirmation"}
           </h1>
         </div>
       </header>
 
       {error && (
-        <div className="mb-6 flex gap-3 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
-          <Info className="h-5 w-5 flex-shrink-0" />
+        <div className="mb-6 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs sm:text-sm font-semibold text-red-700">
+          <Info className="h-5 w-5 shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* --- STEP 1: SLOT SELECTION --- */}
       {step === "SLOT" && (
-        <div className="space-y-6">
+        <div className="space-y-6 mt-2">
           {/* Horizontal Date Picker */}
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">SELECT DATE</p>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#525252]">
+                Select Date
+              </p>
+              <span className="text-xs font-medium text-[#525252]">7-Day Schedule</span>
+            </div>
             <div className="flex gap-2.5 overflow-x-auto pb-2 scrollbar-none">
               {dates.map((dateObj) => {
                 const isSelected = selectedDate === dateObj.isoString;
@@ -566,15 +572,15 @@ function BookSlotInner() {
                   <button
                     key={dateObj.isoString}
                     onClick={() => setSelectedDate(dateObj.isoString)}
-                    className={`flex flex-col items-center justify-center min-w-[70px] h-[85px] rounded-2xl border transition-all ${
+                    className={`flex flex-col items-center justify-center min-w-[72px] h-[86px] rounded-2xl border transition-all duration-150 ${
                       isSelected
-                        ? "bg-lime-500 border-lime-500 text-zinc-950 font-black shadow-md shadow-lime-300/30"
-                        : "bg-white border-zinc-200 text-zinc-700 hover:border-zinc-300 font-bold"
+                        ? "bg-[#174E36] border-[#174E36] text-white font-bold shadow-md"
+                        : "bg-white border-[#E5E7E3] text-[#1C1C1C] hover:border-[#174E36]/40 font-semibold"
                     }`}
                   >
-                    <span className="text-[10px] uppercase tracking-wide opacity-80">{dateObj.dayName}</span>
-                    <span className="text-lg mt-0.5">{dateObj.dayNum}</span>
-                    <span className="text-[9px] uppercase tracking-wider mt-0.5 opacity-80">{dateObj.monthName}</span>
+                    <span className="text-xs uppercase tracking-wide opacity-80">{dateObj.dayName}</span>
+                    <span className="text-xl mt-0.5 font-bold tabular-nums font-data">{dateObj.dayNum}</span>
+                    <span className="text-xs mt-0.5 opacity-80 font-medium">{dateObj.monthName}</span>
                   </button>
                 );
               })}
@@ -582,17 +588,21 @@ function BookSlotInner() {
           </div>
 
           {slotsLoading ? (
-            <div className="py-12 text-center text-sm font-semibold text-zinc-500 flex items-center justify-center gap-2">
-              <Loader2 className="h-5 w-5 animate-spin text-lime-500" />
-              <span>Fetching available slots...</span>
+            <div className="py-16 text-center text-xs font-medium text-[#525252] flex flex-col items-center justify-center gap-3">
+              <Loader2 className="h-6 w-6 animate-spin text-[#174E36]" />
+              <span>Fetching available slots for {selectedDate}...</span>
             </div>
           ) : (
             <>
               {/* Start Time Grid */}
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">START TIME</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#525252] mb-3">
+                  Start Time
+                </p>
                 {startTimes.length === 0 ? (
-                  <p className="text-sm text-zinc-500">No operating hours defined for this day.</p>
+                  <p className="text-sm text-[#525252] bg-white p-5 rounded-2xl border border-[#E5E7E3] text-center">
+                    No operating hours defined for this date.
+                  </p>
                 ) : (
                   <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                     {startTimes.filter(shouldShowSlot).map((time) => {
@@ -609,27 +619,29 @@ function BookSlotInner() {
                           key={time}
                           disabled={isBooked || isClosed}
                           onClick={() => setSelectedStartTime(time)}
-                          className={`py-3 px-4 rounded-2xl border text-center text-sm transition-all ${
+                          className={`py-3 px-3 rounded-2xl border text-center text-sm transition-all duration-150 ${
                             isSelected
-                              ? "bg-lime-500 border-lime-500 text-zinc-950 font-black shadow-md shadow-lime-300/30"
+                              ? "bg-[#174E36] border-[#174E36] text-white font-bold shadow-md ring-2 ring-[#EAF7E3]"
                               : isBooked
-                              ? "bg-red-50 border-red-200 text-red-700 cursor-not-allowed"
+                              ? "bg-rose-50/70 border-rose-200 text-rose-700 cursor-not-allowed opacity-80"
                               : isClosed
-                              ? "bg-zinc-100 border-zinc-200 text-zinc-400 cursor-not-allowed"
-                              : "bg-white border-zinc-200 text-zinc-800 font-bold hover:border-zinc-300"
+                              ? "bg-zinc-100 border-[#E5E7E3] text-[#525252]/60 cursor-not-allowed"
+                              : "bg-white border-[#E5E7E3] text-[#1C1C1C] font-semibold hover:border-[#174E36]/40 hover:shadow-2xs active:scale-95"
                           }`}
                         >
-                          <span className={`block leading-none ${booking ? "line-through decoration-red-400/70" : ""}`}>
+                          <span className={`block leading-none tabular-nums font-data ${booking ? "line-through decoration-rose-500" : ""}`}>
                             {displayTime}
                           </span>
-                          <span className={`mt-1 block text-[10px] font-black uppercase tracking-wider ${
-                            isBooked
-                              ? "text-red-500"
-                            : isClosed
-                              ? "text-zinc-400"
-                              : "text-lime-600"
+                          <span className={`mt-1.5 block text-xs font-semibold ${
+                            isSelected
+                              ? "text-white/80"
+                              : isBooked
+                              ? "text-rose-600"
+                              : isClosed
+                              ? "text-[#525252]/60"
+                              : "text-[#16803C]"
                           }`}>
-                            {isBooked ? "Booked" : isClosed ? "Closed" : "Open"}
+                            {isBooked ? "Booked" : isClosed ? "Passed" : "Open"}
                           </span>
                         </button>
                       );
@@ -640,13 +652,17 @@ function BookSlotInner() {
 
               {/* End Time Grid */}
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">END TIME</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#525252] mb-3">
+                  End Time
+                </p>
                 {!selectedStartTime ? (
-                  <p className="text-sm text-zinc-500 bg-zinc-50 border border-dashed border-zinc-200 rounded-2xl p-5 text-center">
-                    Select a start time to unlock end times.
+                  <p className="text-xs font-medium text-[#525252] bg-white border border-dashed border-[#E5E7E3] rounded-2xl p-5 text-center">
+                    Select a start time above to unlock duration &amp; end times.
                   </p>
                 ) : endTimes.length === 0 ? (
-                  <p className="text-sm text-zinc-500">No further slots available after this start time.</p>
+                  <p className="text-xs font-medium text-[#525252] bg-white p-5 rounded-2xl border border-[#E5E7E3] text-center">
+                    No further slots available after {selectedStartTime}.
+                  </p>
                 ) : (
                   <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                     {endTimes.map((time) => {
@@ -655,13 +671,16 @@ function BookSlotInner() {
                         <button
                           key={time}
                           onClick={() => setSelectedEndTime(time)}
-                          className={`py-3 px-4 rounded-2xl border text-center text-sm transition-all ${
+                          className={`py-3 px-3 rounded-2xl border text-center text-sm transition-all duration-150 ${
                             isSelected
-                              ? "bg-lime-500 border-lime-500 text-zinc-950 font-black shadow-md shadow-lime-300/30"
-                              : "bg-white border-zinc-200 text-zinc-800 font-bold hover:border-zinc-300"
+                              ? "bg-[#174E36] border-[#174E36] text-white font-bold shadow-md ring-2 ring-[#EAF7E3]"
+                              : "bg-white border-[#E5E7E3] text-[#1C1C1C] font-semibold hover:border-[#174E36]/40 hover:shadow-2xs active:scale-95"
                           }`}
                         >
-                          {time}
+                          <span className="block leading-none tabular-nums font-data">{time}</span>
+                          <span className={`mt-1 block text-xs font-semibold ${isSelected ? "text-white/80" : "text-[#525252]"}`}>
+                            End
+                          </span>
                         </button>
                       );
                     })}
@@ -671,60 +690,59 @@ function BookSlotInner() {
 
               {/* Duration Display */}
               {selectedStartTime && selectedEndTime && (
-                <div className="bg-zinc-50 border border-zinc-200 rounded-2xl px-5 py-4 flex justify-between items-center text-sm">
-                  <span className="font-bold text-zinc-500 uppercase tracking-wide text-xs">DURATION</span>
-                  <span className="font-black text-zinc-800">{getDurationString()}</span>
+                <div className="bg-white border border-[#E5E7E3] rounded-2xl px-5 py-4 flex justify-between items-center text-sm shadow-2xs">
+                  <span className="font-semibold text-[#525252] text-xs">Duration</span>
+                  <span className="font-bold text-[#1C1C1C] tabular-nums font-data">{getDurationString()}</span>
                 </div>
               )}
 
               {/* Select Sport */}
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">SELECT SPORT</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#525252] mb-3">
+                  Selected Sport
+                </p>
                 <div className="flex gap-2">
                   <button
+                    type="button"
                     onClick={() => setSport("BOTH")}
-                    className="bg-lime-500 border border-lime-500 text-zinc-950 font-black py-3 px-6 rounded-2xl text-sm shadow-md shadow-lime-300/30"
+                    className="bg-[#174E36] border border-[#174E36] text-white font-semibold py-2.5 px-5 rounded-xl text-xs shadow-xs"
                   >
-                    BOTH
+                    ⚽ All-Sport / Turf
                   </button>
                 </div>
               </div>
 
               {/* Booking Summary Card */}
-              <div className="bg-white rounded-3xl border border-zinc-200 p-6 shadow-sm space-y-3">
-                <p className="text-xs font-black uppercase tracking-wider text-zinc-400 pb-1 border-b border-zinc-100">
-                  BOOKING SUMMARY
+              <div className="bg-white rounded-3xl border border-[#E5E7E3] p-6 shadow-xs space-y-3.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#525252] pb-2 border-b border-[#E5E7E3]/60">
+                  Slot Summary
                 </p>
-                <div className="space-y-2.5 text-sm">
+                <div className="space-y-2.5 text-xs sm:text-sm">
                   <div className="flex justify-between items-center">
-                    <span className="text-zinc-400 font-bold">Turf</span>
-                    <span className="text-zinc-900 font-black">{turf.name}</span>
+                    <span className="text-[#525252] font-medium">Venue</span>
+                    <span className="text-[#1C1C1C] font-bold">{turf.name}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-zinc-400 font-bold">Sport</span>
-                    <span className="text-zinc-900 font-black">{sport}</span>
+                    <span className="text-[#525252] font-medium">Date</span>
+                    <span className="text-[#1C1C1C] font-bold">{getFormattedDateString(selectedDate)}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-zinc-400 font-bold">Date</span>
-                    <span className="text-zinc-900 font-black">{getFormattedDateString(selectedDate)}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-zinc-400 font-bold">Time</span>
-                    <span className="text-zinc-900 font-black">
+                    <span className="text-[#525252] font-medium">Slot Time</span>
+                    <span className="text-[#1C1C1C] font-bold tabular-nums font-data">
                       {selectedStartTime && selectedEndTime
                         ? `${selectedStartTime} - ${selectedEndTime}`
-                        : "Not selected"}
+                        : "Please select start and end time"}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-zinc-400 font-bold">Duration</span>
-                    <span className="text-zinc-900 font-black">{getDurationString()}</span>
+                    <span className="text-[#525252] font-medium">Total Duration</span>
+                    <span className="text-[#1C1C1C] font-bold tabular-nums font-data">{getDurationString()}</span>
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center pt-4 border-t border-zinc-100 mt-3">
-                  <span className="text-zinc-900 text-base font-black">Total Ground charges</span>
-                  <span className="text-2xl font-black text-lime-600">₹{groundCharges}</span>
+                <div className="flex justify-between items-center pt-3.5 border-t border-[#E5E7E3]/60 mt-2">
+                  <span className="text-[#1C1C1C] text-sm font-bold">Ground charges</span>
+                  <span className="text-2xl font-extrabold text-[#174E36] tabular-nums font-data">₹{groundCharges}</span>
                 </div>
               </div>
             </>
@@ -734,57 +752,64 @@ function BookSlotInner() {
 
       {/* --- STEP 2: CHECKOUT CONFIRMATION --- */}
       {step === "CHECKOUT" && (
-        <div className="space-y-6">
-          {/* Booking Summary Ticket Header */}
-          <div className="bg-white border border-zinc-200 rounded-3xl p-6 shadow-sm space-y-4">
+        <div className="space-y-6 mt-2">
+          {/* Booking Summary Header Card */}
+          <div className="bg-white border border-[#E5E7E3] rounded-3xl p-6 shadow-xs space-y-4">
             <div>
-              <h2 className="text-lg font-black text-zinc-900">{turf.name}</h2>
-              <p className="text-xs text-zinc-500 mt-1 flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-zinc-400 flex-shrink-0" />
+              <span className="rounded-full bg-[#EAF7E3] px-2.5 py-0.5 text-xs font-bold text-[#174E36]">
+                Venue Selected
+              </span>
+              <h2 className="mt-2 font-heading text-xl font-bold text-[#1C1C1C]">{turf.name}</h2>
+              <p className="text-xs text-[#525252] mt-1 flex items-center gap-1 font-medium">
+                <MapPin className="h-3.5 w-3.5 text-[#174E36] shrink-0" />
                 <span>{[turf.address, turf.city].filter(Boolean).join(", ")}</span>
               </p>
             </div>
             
-            <div className="flex flex-wrap gap-4 pt-4 border-t border-zinc-100 text-sm font-bold text-zinc-700">
+            <div className="flex flex-wrap gap-4 pt-3.5 border-t border-[#E5E7E3]/60 text-xs sm:text-sm font-semibold text-[#1C1C1C]">
               <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-lime-600" />
-                <span>{selectedDate}</span>
+                <Calendar className="h-4 w-4 text-[#174E36]" />
+                <span>{getFormattedDateString(selectedDate)}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-lime-600" />
-                <span>{selectedStartTime} - {selectedEndTime}</span>
+              <div className="flex items-center gap-2 tabular-nums font-data">
+                <Clock className="h-4 w-4 text-[#174E36]" />
+                <span>{selectedStartTime} - {selectedEndTime} ({getDurationString()})</span>
               </div>
             </div>
           </div>
 
           {/* Payment Method Selector */}
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">PAYMENT METHOD</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#525252] mb-3">
+              Choose Payment Method
+            </p>
             <div className="space-y-3">
-              {/* Option 1: Full Online Payment (UPI) */}
+              {/* Option 1: Full Online Payment */}
               {allowedPreferences.includes("FULL_ONLINE") && (
                 <div
                   onClick={() => setPaymentMethod("FULL_ONLINE")}
-                  className={`flex items-center justify-between p-5 border rounded-3xl bg-white cursor-pointer transition-all ${
+                  className={`flex items-center justify-between p-5 border rounded-2xl bg-white cursor-pointer transition-all duration-150 ${
                     paymentMethod === "FULL_ONLINE"
-                      ? "border-lime-500 ring-1 ring-lime-500 bg-lime-50/10"
-                      : "border-zinc-200 hover:border-zinc-300"
+                      ? "border-[#174E36] ring-2 ring-[#174E36] bg-[#EAF7E3]/25 shadow-xs"
+                      : "border-[#E5E7E3] hover:border-[#174E36]/30"
                   }`}
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`p-3 rounded-2xl ${paymentMethod === "FULL_ONLINE" ? "bg-lime-100 text-lime-700" : "bg-zinc-100 text-zinc-400"}`}>
+                    <div className={`p-3 rounded-xl ${paymentMethod === "FULL_ONLINE" ? "bg-[#174E36] text-white" : "bg-[#F7F8F6] text-[#525252]"}`}>
                       <Smartphone className="h-6 w-6" />
                     </div>
                     <div>
-                      <p className="font-black text-zinc-800 text-sm">Full Online Payment</p>
-                      <p className="text-xs text-zinc-500 mt-0.5">Pay ₹{totalBookingPrice} now. Faster check-in.</p>
+                      <p className="font-bold text-[#1C1C1C] text-sm sm:text-[15px]">Full Online Payment</p>
+                      <p className="text-xs text-[#525252] mt-0.5 font-normal">
+                        Pay ₹{totalBookingPrice} now via UPI, Cards, or Netbanking. Fastest check-in.
+                      </p>
                     </div>
                   </div>
-                  <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                    paymentMethod === "FULL_ONLINE" ? "border-lime-500" : "border-zinc-300"
+                  <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    paymentMethod === "FULL_ONLINE" ? "border-[#174E36]" : "border-[#E5E7E3]"
                   }`}>
                     {paymentMethod === "FULL_ONLINE" && (
-                      <div className="h-3 w-3 rounded-full bg-lime-500" />
+                      <div className="h-3 w-3 rounded-full bg-[#174E36]" />
                     )}
                   </div>
                 </div>
@@ -794,57 +819,59 @@ function BookSlotInner() {
               {allowedPreferences.includes("ADVANCE_PAYMENT") && (
                 <div
                   onClick={() => setPaymentMethod("HALF_ONLINE_HALF_CASH")}
-                  className={`flex items-center justify-between p-5 border rounded-3xl bg-white cursor-pointer transition-all ${
+                  className={`flex items-center justify-between p-5 border rounded-2xl bg-white cursor-pointer transition-all duration-150 ${
                     paymentMethod === "HALF_ONLINE_HALF_CASH"
-                      ? "border-lime-500 ring-1 ring-lime-500 bg-lime-50/10"
-                      : "border-zinc-200 hover:border-zinc-300"
+                      ? "border-[#174E36] ring-2 ring-[#174E36] bg-[#EAF7E3]/25 shadow-xs"
+                      : "border-[#E5E7E3] hover:border-[#174E36]/30"
                   }`}
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`p-3 rounded-2xl ${paymentMethod === "HALF_ONLINE_HALF_CASH" ? "bg-lime-100 text-lime-700" : "bg-zinc-100 text-zinc-400"}`}>
+                    <div className={`p-3 rounded-xl ${paymentMethod === "HALF_ONLINE_HALF_CASH" ? "bg-[#174E36] text-white" : "bg-[#F7F8F6] text-[#525252]"}`}>
                       <Banknote className="h-6 w-6" />
                     </div>
                     <div>
-                      <p className="font-black text-zinc-800 text-sm">30% Advance &amp; 70% Cash</p>
-                      <p className="text-xs text-zinc-500 mt-0.5">
-                        Pay ₹{groundAdvance + platformFee} now + ₹{groundCharges - groundAdvance} at turf.
+                      <p className="font-bold text-[#1C1C1C] text-sm sm:text-[15px]">30% Advance &amp; 70% at Venue</p>
+                      <p className="text-xs text-[#525252] mt-0.5 font-normal">
+                        Pay ₹{groundAdvance + platformFee} now + ₹{groundCharges - groundAdvance} at turf counter.
                       </p>
                     </div>
                   </div>
-                  <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                    paymentMethod === "HALF_ONLINE_HALF_CASH" ? "border-lime-500" : "border-zinc-300"
+                  <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    paymentMethod === "HALF_ONLINE_HALF_CASH" ? "border-[#174E36]" : "border-[#E5E7E3]"
                   }`}>
                     {paymentMethod === "HALF_ONLINE_HALF_CASH" && (
-                      <div className="h-3 w-3 rounded-full bg-lime-500" />
+                      <div className="h-3 w-3 rounded-full bg-[#174E36]" />
                     )}
                   </div>
                 </div>
               )}
 
-              {/* Option 3: Pay at Turf (FULL_CASH) */}
+              {/* Option 3: Pay at Turf */}
               {allowedPreferences.includes("FULL_CASH") && (
                 <div
                   onClick={() => setPaymentMethod("FULL_CASH")}
-                  className={`flex items-center justify-between p-5 border rounded-3xl bg-white cursor-pointer transition-all ${
+                  className={`flex items-center justify-between p-5 border rounded-2xl bg-white cursor-pointer transition-all duration-150 ${
                     paymentMethod === "FULL_CASH"
-                      ? "border-lime-500 ring-1 ring-lime-500 bg-lime-50/10"
-                      : "border-zinc-200 hover:border-zinc-300"
+                      ? "border-[#174E36] ring-2 ring-[#174E36] bg-[#EAF7E3]/25 shadow-xs"
+                      : "border-[#E5E7E3] hover:border-[#174E36]/30"
                   }`}
                 >
                   <div className="flex items-center gap-4">
-                    <div className={`p-3 rounded-2xl ${paymentMethod === "FULL_CASH" ? "bg-lime-100 text-lime-700" : "bg-zinc-100 text-zinc-400"}`}>
+                    <div className={`p-3 rounded-xl ${paymentMethod === "FULL_CASH" ? "bg-[#174E36] text-white" : "bg-[#F7F8F6] text-[#525252]"}`}>
                       <IndianRupee className="h-6 w-6" />
                     </div>
                     <div>
-                      <p className="font-black text-zinc-800 text-sm">Pay at Turf</p>
-                      <p className="text-xs text-zinc-500 mt-0.5">Pay ₹{totalBookingPrice} at the turf.</p>
+                      <p className="font-bold text-[#1C1C1C] text-sm sm:text-[15px]">Pay at Turf (Full Cash)</p>
+                      <p className="text-xs text-[#525252] mt-0.5 font-normal">
+                        Pay entire ₹{totalBookingPrice} at the turf counter on arrival.
+                      </p>
                     </div>
                   </div>
-                  <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                    paymentMethod === "FULL_CASH" ? "border-lime-500" : "border-zinc-300"
+                  <div className={`h-6 w-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    paymentMethod === "FULL_CASH" ? "border-[#174E36]" : "border-[#E5E7E3]"
                   }`}>
                     {paymentMethod === "FULL_CASH" && (
-                      <div className="h-3 w-3 rounded-full bg-lime-500" />
+                      <div className="h-3 w-3 rounded-full bg-[#174E36]" />
                     )}
                   </div>
                 </div>
@@ -854,40 +881,42 @@ function BookSlotInner() {
 
           {/* Bill Details */}
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">BILL DETAILS</p>
-            <div className="bg-white border border-zinc-200 rounded-3xl p-6 shadow-sm space-y-3.5">
-              <div className="flex justify-between items-center text-sm font-bold text-zinc-500">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#525252] mb-3">
+              Bill Breakdown
+            </p>
+            <div className="bg-white border border-[#E5E7E3] rounded-3xl p-6 shadow-xs space-y-3.5">
+              <div className="flex justify-between items-center text-xs sm:text-sm font-medium text-[#525252]">
                 <span>Ground Charges ({getDurationString()})</span>
-                <span className="text-zinc-800">₹{groundCharges}</span>
+                <span className="font-bold text-[#1C1C1C] tabular-nums font-data">₹{groundCharges}</span>
               </div>
-              <div className="flex justify-between items-center text-sm font-bold text-zinc-500">
-                <span>Booking &amp; Platform Fee</span>
-                <span className="text-zinc-800">₹{platformFee}</span>
+              <div className="flex justify-between items-center text-xs sm:text-sm font-medium text-[#525252]">
+                <span>Platform Convenience Fee</span>
+                <span className="font-bold text-[#1C1C1C] tabular-nums font-data">₹{platformFee}</span>
               </div>
-              <div className="flex justify-between items-center text-sm font-bold text-zinc-500">
-                <span>Taxes &amp; GST (0%)</span>
-                <span className="text-zinc-800">₹0</span>
+              <div className="flex justify-between items-center text-xs sm:text-sm font-medium text-[#525252]">
+                <span>Taxes &amp; GST</span>
+                <span className="font-bold text-[#16803C] tabular-nums font-data">₹0 (Included)</span>
               </div>
               
-              <div className="border-t border-zinc-100 my-2 pt-3 flex justify-between items-center text-zinc-950 font-black">
-                <span>Total Booking Price</span>
-                <span className="text-lime-600 text-lg">₹{totalBookingPrice}</span>
+              <div className="border-t border-[#E5E7E3]/60 my-2 pt-3 flex justify-between items-center text-[#1C1C1C]">
+                <span className="text-sm sm:text-base font-bold">Total Booking Amount</span>
+                <span className="text-xl sm:text-2xl font-extrabold text-[#174E36] tabular-nums font-data">₹{totalBookingPrice}</span>
               </div>
 
-              <div className="border-t border-zinc-100 my-2 pt-3 space-y-2.5 text-sm font-bold text-zinc-500">
+              <div className="border-t border-[#E5E7E3]/60 my-2 pt-3 space-y-2 text-xs sm:text-sm font-medium text-[#525252]">
                 <div className="flex justify-between items-center">
                   <span>Pay Online Now</span>
-                  <span className="text-zinc-900">₹{onlineNow}</span>
+                  <span className="font-bold text-[#1C1C1C] tabular-nums font-data">₹{onlineNow}</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span>Pay at Venue</span>
-                  <span className="text-zinc-900">₹{payAtVenue}</span>
+                  <span className="font-bold text-[#1C1C1C] tabular-nums font-data">₹{payAtVenue}</span>
                 </div>
               </div>
 
               {/* Informative Guidance Alert Box */}
-              <div className="mt-4 flex gap-2.5 items-start bg-lime-50/60 border border-lime-100 rounded-2xl p-4 text-xs text-zinc-600 leading-5">
-                <Info className="h-4 w-4 text-lime-600 mt-0.5 flex-shrink-0" />
+              <div className="mt-4 flex gap-2.5 items-start bg-[#EAF7E3]/60 border border-[#16803C]/20 rounded-2xl p-4 text-xs text-[#174E36] leading-relaxed font-medium">
+                <Info className="h-4 w-4 text-[#16803C] shrink-0 mt-0.5" />
                 <span>
                   {paymentMethod === "FULL_CASH"
                     ? `You will pay the full amount of ₹${totalBookingPrice} directly at the turf. You do not need to pay anything online now.`
@@ -902,17 +931,17 @@ function BookSlotInner() {
       )}
 
       {/* --- 3. BOTTOM STICKY CONTROL BAR --- */}
-      <footer className="fixed bottom-0 left-0 right-0 border-t border-zinc-200 bg-white/95 backdrop-blur-md px-6 py-4 flex items-center justify-between shadow-2xl z-30">
+      <footer className="fixed bottom-0 left-0 right-0 border-t border-[#E5E7E3] bg-white/95 backdrop-blur-md px-6 py-4 flex items-center justify-between shadow-2xl z-40 pb-safe">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-wider text-zinc-400">
-            {step === "SLOT" ? "Total Amount" : "TO PAY NOW"}
+          <p className="text-xs font-medium text-[#525252]">
+            {step === "SLOT" ? "Ground Charge" : "To Pay Now"}
           </p>
-          <p className="text-2xl font-black text-zinc-900">
+          <p className="text-2xl font-extrabold text-[#174E36] tabular-nums font-data">
             ₹{step === "SLOT" ? groundCharges : onlineNow}
           </p>
           {step === "CHECKOUT" && (
-            <p className="text-[10px] text-zinc-500 mt-0.5">
-              {onlineNow === 0 ? "Pay nothing online now" : "Online checkout"}
+            <p className="text-xs text-[#525252] font-medium">
+              {onlineNow === 0 ? "Pay at venue on arrival" : "Secure Razorpay checkout"}
             </p>
           )}
         </div>
@@ -921,17 +950,17 @@ function BookSlotInner() {
           selectedStartTime && selectedEndTime ? (
             <button
               onClick={() => setStep("CHECKOUT")}
-              className="bg-lime-500 text-zinc-950 hover:bg-lime-400 font-black px-8 py-4 rounded-2xl flex items-center gap-2 transition-all shadow-lg shadow-lime-300/40"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#174E36] px-7 py-3 text-sm font-semibold text-white shadow-2xs transition hover:bg-[#123e2b] active:scale-95"
             >
-              <span>PROCEED</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>Proceed to Checkout</span>
+              <ArrowRight className="h-4 w-4 stroke-[2]" />
             </button>
           ) : (
             <button
               disabled
-              className="bg-lime-200 text-lime-600 font-black px-8 py-4 rounded-2xl flex items-center gap-2 cursor-not-allowed opacity-75"
+              className="inline-flex items-center gap-2 rounded-xl bg-zinc-100 px-7 py-3 text-sm font-semibold text-[#525252]/50 cursor-not-allowed"
             >
-              <span>PROCEED</span>
+              <span>Select Slot</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           )
@@ -939,17 +968,17 @@ function BookSlotInner() {
           <button
             disabled={busy}
             onClick={initiatePayment}
-            className="bg-lime-500 text-zinc-950 hover:bg-lime-400 font-black px-8 py-4 rounded-2xl flex items-center gap-2 transition-all shadow-lg shadow-lime-300/40 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#174E36] px-7 py-3 text-sm font-semibold text-white shadow-2xs transition hover:bg-[#123e2b] active:scale-95 disabled:opacity-50"
           >
             {busy ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>PROCESSING...</span>
+                <Loader2 className="h-4 w-4 animate-spin text-white" />
+                <span>Processing…</span>
               </>
             ) : (
               <>
-                <span>CONFIRM</span>
-                <ArrowRight className="h-4 w-4 font-black" />
+                <span>Confirm &amp; Pay</span>
+                <ArrowRight className="h-4 w-4 stroke-[2]" />
               </>
             )}
           </button>
@@ -958,6 +987,7 @@ function BookSlotInner() {
     </div>
   );
 }
+
 
 // Wrapper for next.js static-compilation suspense requirements
 export default function BookSlotPage() {

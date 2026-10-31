@@ -78,12 +78,28 @@ export default function TurfPage() {
 
   const turf = loadedTurf?.id === id ? loadedTurf.turf : turfService.cached(id) ?? null;
 
-  // Gather media assets
-  const images = turf?.images?.length
+  const isAdBanner = (url?: string | null) => {
+    if (!url) return true;
+    const lower = url.toLowerCase();
+    return (
+      lower.includes("36648100-3cd0-45df-b2da-e7dd97f4e63e") ||
+      lower.includes("kickat") ||
+      lower.includes("pet") ||
+      lower.includes("blinkit") ||
+      lower.includes("dog") ||
+      lower.includes("cat")
+    );
+  };
+
+  // Gather media assets and filter out unrelated advertisements
+  const rawImages = turf?.images?.length
     ? turf.images
     : turf
-    ? ([turf.entranceUrl, turf.groundDayUrl, turf.groundNightUrl].filter(Boolean) as string[])
+    ? ([turf.groundDayUrl, turf.groundNightUrl, turf.entranceUrl].filter(Boolean) as string[])
     : [];
+
+  const validImages = rawImages.filter((img) => !isAdBanner(img));
+  const images = validImages.length > 0 ? validImages : ["/images/turf-fallback.jpg"];
 
   // Auto-slide effect for images
   useEffect(() => {
@@ -179,30 +195,45 @@ export default function TurfPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl p-5 lg:p-9">
-      {/* 1. Media Section: Auto-sliding Image Carousel */}
-      <div className="relative overflow-hidden rounded-3xl bg-zinc-950 shadow-inner h-[280px] sm:h-[380px] md:h-[480px]">
+    <div className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-6 lg:px-9 lg:pb-12">
+      {/* 1. Media Section: Carousel */}
+      <div className="relative overflow-hidden rounded-3xl bg-zinc-950 shadow-md aspect-[16/9] max-h-[460px] w-full">
         {images.length > 0 ? (
           <img
             src={images[currentImageIndex]}
-            alt={`${turf.name} ${currentImageIndex + 1}`}
-            className="h-full w-full object-cover transition-opacity duration-700"
+            alt={`${turf.name} photo ${currentImageIndex + 1}`}
+            className="h-full w-full object-cover transition-all duration-700 ease-out"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-zinc-500">
-            No photos available
+          <div className="flex h-full items-center justify-center bg-gradient-to-br from-[#10271D] to-[#193B2A] text-5xl">
+            ⚽
           </div>
         )}
 
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+
+        {/* Top Floating Badges */}
+        <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
+          <span className="rounded-full bg-[#174E36]/90 px-3.5 py-1 text-xs font-semibold text-white shadow-sm backdrop-blur-md">
+            {turf.sportsType ?? "Multi-Sport"}
+          </span>
+          {turf.turfSize && (
+            <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-[#1C1C1C] shadow-sm backdrop-blur-md">
+              {turf.turfSize}
+            </span>
+          )}
+        </div>
+
         {/* Slide Dots Indicator */}
         {images.length > 1 && (
-          <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-full bg-black/45 px-3 py-1.5 backdrop-blur-sm">
+          <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/50 px-3 py-1.5 backdrop-blur-md">
             {images.map((_, idx) => (
               <button
                 key={idx}
+                aria-label={`Go to photo ${idx + 1}`}
                 onClick={() => setCurrentImageIndex(idx)}
-                className={`h-2.5 w-2.5 rounded-full transition-all ${
-                  idx === currentImageIndex ? "bg-lime-400 scale-110" : "bg-white/60 hover:bg-white"
+                className={`h-2 rounded-full transition-all duration-200 ${
+                  idx === currentImageIndex ? "w-6 bg-[#43B512]" : "w-2 bg-white/50 hover:bg-white"
                 }`}
               />
             ))}
@@ -211,143 +242,115 @@ export default function TurfPage() {
       </div>
 
       {/* 2. Main Content Grid */}
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_350px]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
         {/* Left Column: Details */}
         <article className="space-y-8">
           <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="rounded-full bg-lime-100 px-3 py-1 text-xs font-black uppercase tracking-wider text-lime-800">
-                {turf.sportsType ?? "Venue"}
-              </span>
-              {turf.rating !== undefined && turf.rating > 0 && (
-                <span className="flex items-center gap-1 text-sm font-bold text-amber-700">
-                  <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
+            <div className="flex flex-wrap items-center gap-2.5">
+              {turf.rating !== undefined && turf.rating > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200/80 px-3 py-1 text-xs font-bold text-amber-800 tabular-nums font-data">
+                  <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
                   <span>{turf.rating.toFixed(1)}</span>
-                  {turf.reviewCount !== undefined && turf.reviewCount > 0 && (
-                    <span className="text-zinc-400 font-normal">({turf.reviewCount} reviews)</span>
-                  )}
+                  {turf.reviewCount !== undefined && turf.reviewCount > 0 ? (
+                    <span className="font-medium text-amber-700/80">({turf.reviewCount} reviews)</span>
+                  ) : null}
+                </span>
+              ) : (
+                <span className="rounded-full bg-[#EAF7E3] border border-[#16803C]/20 px-3 py-1 text-xs font-bold text-[#16803C]">
+                  ★ New Venue
                 </span>
               )}
             </div>
-            <h1 className="mt-3 text-4xl font-black tracking-tight text-zinc-900">{turf.name}</h1>
+
+            <h1 className="mt-3 font-heading text-[26px] sm:text-[32px] lg:text-[36px] font-extrabold tracking-tight text-[#1C1C1C] leading-[1.2]">
+              {turf.name}
+            </h1>
             
             <div className="mt-3 space-y-2">
-              <p className="flex items-center gap-2 text-sm text-zinc-500">
-                <MapPin className="h-4 w-4 text-zinc-400 flex-shrink-0" />
+              <p className="flex items-center gap-2 text-sm text-[#525252] font-medium">
+                <MapPin className="h-4 w-4 shrink-0 text-[#174E36]" />
                 <span>{[turf.address, turf.city, turf.pincode].filter(Boolean).join(", ")}</span>
               </p>
               {turf.openTime && turf.closeTime && (
-                <p className="flex items-center gap-2 text-sm font-semibold text-zinc-700">
-                  <Clock className="h-4 w-4 text-zinc-400 flex-shrink-0" />
-                  <span>Timings: {formatTime(turf.openTime)} - {formatTime(turf.closeTime)}</span>
+                <p className="flex items-center gap-2 text-sm font-semibold text-[#1C1C1C] tabular-nums font-data">
+                  <Clock className="h-4 w-4 shrink-0 text-[#174E36]" />
+                  <span>Operating hours: {formatTime(turf.openTime)} - {formatTime(turf.closeTime)}</span>
                 </p>
               )}
             </div>
           </div>
 
-          {/* Mobile Booking Card (Only visible on screens smaller than lg) */}
-          <div className="block lg:hidden rounded-3xl border border-zinc-200 bg-white p-6 shadow-md">
-            <div className="space-y-1">
-              <span className="text-sm text-zinc-500">Starting from</span>
-              <p className="text-3xl font-black text-zinc-900">
-                ₹{startingPrice}
-                <span className="text-sm font-normal text-zinc-500"> / hour</span>
-              </p>
-            </div>
-            
-            <div className="mt-6 space-y-4">
-              <div className="rounded-2xl bg-zinc-50 p-4 space-y-3">
-                <div className="flex justify-between items-center text-xs text-zinc-600">
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-zinc-400" />
-                    Instant confirmation
-                  </span>
-                  <span className="flex items-center gap-1 font-bold text-green-700">
-                    <Zap className="h-3.5 w-3.5 text-green-600 fill-green-600" />
-                    Available
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-xs text-zinc-600">
-                  <span className="flex items-center gap-1.5">
-                    <Ruler className="h-3.5 w-3.5 text-zinc-400" />
-                    Size
-                  </span>
-                  <span className="font-bold">{turf.turfSize}</span>
-                </div>
-              </div>
-
-              <Link href={`/book-slot?turfId=${turf.id}`} className="block">
-                <Button className="w-full py-4 text-base font-black shadow-lg shadow-lime-300/40">
-                  Book Slot
-                </Button>
-              </Link>
-            </div>
-          </div>
-
-          <hr className="border-zinc-200" />
+          <hr className="border-[#E5E7E3]" />
 
           {/* Description */}
           <div>
-            <h2 className="text-xl font-black text-zinc-900">About the Venue</h2>
-            <p className="mt-3 leading-7 text-zinc-600 whitespace-pre-line">
-              {turf.description ?? "A premium venue ready for your next game. Ideal for team training, friendly matches, or league tournaments."}
+            <h2 className="font-heading text-lg sm:text-xl font-bold text-[#1C1C1C]">About the Venue</h2>
+            <p className="mt-3 leading-relaxed text-sm sm:text-base text-[#525252] font-normal whitespace-pre-line">
+              {turf.description ?? "A premium sports venue equipped with quality turf, ideal for casual games, league tournaments, and professional training sessions."}
             </p>
           </div>
 
-          <hr className="border-zinc-200" />
+          <hr className="border-[#E5E7E3]" />
 
           {/* Pricing Grid */}
           <div>
-            <h2 className="text-xl font-black text-zinc-900">Pricing structure</h2>
+            <h2 className="font-heading text-lg sm:text-xl font-bold text-[#1C1C1C]">Pricing structure</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
-                <p className="font-bold text-zinc-800">Weekdays (Mon - Fri)</p>
-                <div className="mt-3 space-y-2">
+              <div className="rounded-2xl border border-[#E5E7E3] bg-white p-5 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-bold text-[#1C1C1C]">Weekdays (Mon - Fri)</p>
+                  <span className="rounded-full bg-[#F7F8F6] border border-[#E5E7E3] px-2 py-0.5 text-xs font-semibold text-[#525252]">Regular</span>
+                </div>
+                <div className="mt-4 space-y-3">
                   <div className="flex justify-between items-center text-sm">
-                    <span className="flex items-center gap-1.5 text-zinc-500">
-                      <Sun className="h-4 w-4 text-zinc-400" />
+                    <span className="flex items-center gap-2 text-[#525252] font-medium">
+                      <Sun className="h-4 w-4 text-amber-500" />
                       Day Slot (Before Sunset)
                     </span>
-                    <span className="font-bold">₹{prices.weekdayDay}/hr</span>
+                    <span className="font-bold text-[#174E36] tabular-nums font-data">₹{prices.weekdayDay}<span className="text-xs font-normal text-[#525252]">/hr</span></span>
                   </div>
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="flex items-center gap-1.5 text-zinc-500">
-                      <Moon className="h-4 w-4 text-zinc-400" />
-                      Night Slot (After Sunset)
+                  <div className="flex justify-between items-center text-sm border-t border-[#E5E7E3]/60 pt-2.5">
+                    <span className="flex items-center gap-2 text-[#525252] font-medium">
+                      <Moon className="h-4 w-4 text-indigo-500" />
+                      Night Slot (With Lights)
                     </span>
-                    <span className="font-bold">₹{prices.weekdayNight}/hr</span>
+                    <span className="font-bold text-[#174E36] tabular-nums font-data">₹{prices.weekdayNight}<span className="text-xs font-normal text-[#525252]">/hr</span></span>
                   </div>
                 </div>
               </div>
-              <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
-                <p className="font-bold text-zinc-800">Weekends (Sat - Sun)</p>
-                <div className="mt-3 space-y-2">
+
+              <div className="rounded-2xl border border-[#E5E7E3] bg-white p-5 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-bold text-[#1C1C1C]">Weekends (Sat - Sun)</p>
+                  <span className="rounded-full bg-[#EAF7E3] border border-[#16803C]/20 px-2 py-0.5 text-xs font-semibold text-[#174E36]">Prime</span>
+                </div>
+                <div className="mt-4 space-y-3">
                   <div className="flex justify-between items-center text-sm">
-                    <span className="flex items-center gap-1.5 text-zinc-500">
-                      <Sun className="h-4 w-4 text-zinc-400" />
+                    <span className="flex items-center gap-2 text-[#525252] font-medium">
+                      <Sun className="h-4 w-4 text-amber-500" />
                       Day Slot (Before Sunset)
                     </span>
-                    <span className="font-bold">₹{prices.weekendDay}/hr</span>
+                    <span className="font-bold text-[#174E36] tabular-nums font-data">₹{prices.weekendDay}<span className="text-xs font-normal text-[#525252]">/hr</span></span>
                   </div>
-                  <div className="flex justify-between items-center text-sm">
-                    <span className="flex items-center gap-1.5 text-zinc-500">
-                      <Moon className="h-4 w-4 text-zinc-400" />
-                      Night Slot (After Sunset)
+                  <div className="flex justify-between items-center text-sm border-t border-[#E5E7E3]/60 pt-2.5">
+                    <span className="flex items-center gap-2 text-[#525252] font-medium">
+                      <Moon className="h-4 w-4 text-indigo-500" />
+                      Night Slot (With Lights)
                     </span>
-                    <span className="font-bold">₹{prices.weekendNight}/hr</span>
+                    <span className="font-bold text-[#174E36] tabular-nums font-data">₹{prices.weekendNight}<span className="text-xs font-normal text-[#525252]">/hr</span></span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Promo Video (Placed above Amenities, clean and properly sized) */}
+          {/* Promo Video */}
           {turf.videoUrl && (
             <>
-              <hr className="border-zinc-200" />
+              <hr className="border-[#E5E7E3]" />
               <div>
-                <h2 className="text-xl font-black text-zinc-900">Promo Video</h2>
-                <div className="mt-4 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-950 shadow-sm max-w-md aspect-video">
+                <h2 className="font-heading text-lg sm:text-xl font-bold text-[#1C1C1C]">Promo Video</h2>
+                <div className="mt-4 overflow-hidden rounded-2xl border border-[#E5E7E3] bg-black shadow-sm max-w-lg aspect-video">
                   <video
                     src={turf.videoUrl}
                     controls
@@ -359,79 +362,75 @@ export default function TurfPage() {
             </>
           )}
 
-          <hr className="border-zinc-200" />
+          <hr className="border-[#E5E7E3]" />
 
           {/* Amenities */}
           <div>
-            <h2 className="text-xl font-black text-zinc-900">Amenities offered</h2>
+            <h2 className="font-heading text-lg sm:text-xl font-bold text-[#1C1C1C]">Amenities offered</h2>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {finalAmenities.map((amenity) => (
                 <div
                   key={amenity.label}
-                  className="flex items-center gap-3 rounded-2xl border border-zinc-200 px-4 py-3 bg-white"
+                  className="flex items-center gap-3 rounded-2xl border border-[#E5E7E3] bg-white px-4 py-3 shadow-2xs"
                 >
-                  <span className="flex-shrink-0">{amenity.icon}</span>
-                  <span className="text-sm font-semibold text-zinc-700">{amenity.label}</span>
+                  <span className="shrink-0">{amenity.icon}</span>
+                  <span className="text-xs sm:text-sm font-semibold text-[#1C1C1C]">{amenity.label}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <hr className="border-zinc-200" />
+          <hr className="border-[#E5E7E3]" />
 
           {/* Rules */}
           <div>
-            <h2 className="text-xl font-black text-zinc-900">Rules & Guidelines</h2>
-            <ul className="mt-4 space-y-2.5">
+            <h2 className="font-heading text-lg sm:text-xl font-bold text-[#1C1C1C]">Rules &amp; Guidelines</h2>
+            <ul className="mt-4 space-y-3">
               {rulesList.map((rule, index) => (
-                <li key={index} className="flex items-start gap-3 text-sm leading-6 text-zinc-600">
-                  <span className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-lime-500" />
+                <li key={index} className="flex items-start gap-3 text-sm text-[#525252] font-normal leading-relaxed">
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#174E36]" />
                   <span>{rule}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <hr className="border-zinc-200" />
+          <hr className="border-[#E5E7E3]" />
 
           {/* Cancellation Policy */}
           <div>
-            <h2 className="text-xl font-black text-zinc-900">Cancellation Policy</h2>
-            <div className="mt-4 rounded-3xl border border-zinc-200 bg-white p-6 shadow-sm space-y-4">
-              <p className="text-sm font-semibold text-zinc-600">
-                Refunds are calculated based on the time remaining before your slot start time:
+            <h2 className="font-heading text-lg sm:text-xl font-bold text-[#1C1C1C]">Cancellation Policy</h2>
+            <div className="mt-4 rounded-3xl border border-[#E5E7E3] bg-white p-6 shadow-xs space-y-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#525252]">
+                Refunds based on slot cancellation time:
               </p>
               
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl bg-green-50/70 border border-green-100 p-4">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-green-700">72+ hours before</p>
-                  <p className="mt-1 text-lg font-black text-green-900">100% Refund</p>
-                  <p className="mt-0.5 text-xs text-zinc-500">of turf portion</p>
+                <div className="rounded-2xl bg-[#EAF7E3]/80 border border-[#16803C]/20 p-4">
+                  <p className="text-[11px] font-bold text-[#174E36]">72+ hours before</p>
+                  <p className="mt-1 text-xl font-extrabold text-[#174E36] tabular-nums font-data">100% Refund</p>
+                  <p className="mt-0.5 text-xs text-[#525252]">of turf portion</p>
                 </div>
-                <div className="rounded-2xl bg-amber-50/70 border border-amber-100 p-4">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-amber-700">24 to 72 hours before</p>
-                  <p className="mt-1 text-lg font-black text-amber-900">50% Refund</p>
-                  <p className="mt-0.5 text-xs text-zinc-500">of turf portion</p>
+                <div className="rounded-2xl bg-amber-50/80 border border-amber-200 p-4">
+                  <p className="text-[11px] font-bold text-amber-800">24 to 72 hours before</p>
+                  <p className="mt-1 text-xl font-extrabold text-amber-950 tabular-nums font-data">50% Refund</p>
+                  <p className="mt-0.5 text-xs text-[#525252]">of turf portion</p>
                 </div>
-                <div className="rounded-2xl bg-red-50/70 border border-red-100 p-4">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-red-700">Less than 24 hours</p>
-                  <p className="mt-1 text-lg font-black text-red-900">No Refund</p>
-                  <p className="mt-0.5 text-xs text-zinc-500">late cancellation</p>
+                <div className="rounded-2xl bg-rose-50/80 border border-rose-200 p-4">
+                  <p className="text-[11px] font-bold text-rose-800">Less than 24 hours</p>
+                  <p className="mt-1 text-xl font-extrabold text-rose-950 tabular-nums font-data">No Refund</p>
+                  <p className="mt-0.5 text-xs text-[#525252]">late cancellation</p>
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-zinc-50 p-4 text-xs text-zinc-500 space-y-2 leading-5">
-                <p className="flex items-start gap-1.5">
-                  <Info className="h-3.5 w-3.5 text-zinc-400 mt-0.5 flex-shrink-0" />
+              <div className="rounded-2xl bg-[#F7F8F6] p-4 text-xs sm:text-sm text-[#525252] space-y-2 leading-relaxed font-normal">
+                <p className="flex items-start gap-2">
+                  <Info className="h-4 w-4 text-[#174E36] shrink-0 mt-0.5" />
                   <span><strong>Pending Approval:</strong> If a booking is still pending owner approval, it will receive a <strong>100% refund</strong> upon cancellation.</span>
                 </p>
-                <p className="flex items-start gap-1.5">
-                  <Banknote className="h-3.5 w-3.5 text-zinc-400 mt-0.5 flex-shrink-0" />
-                  <span><strong>Full Cash Bookings:</strong> Cancellations made less than 24 hours before the slot are marked as late cancellations. Getting 3 late cancellations within 90 days will temporarily disable the Full Cash option for 30 days.</span>
-                </p>
-                <p className="flex items-start gap-1.5">
-                  <Ticket className="h-3.5 w-3.5 text-zinc-400 mt-0.5 flex-shrink-0" />
-                  <span><em>Please note: Platform fees are non-refundable.</em></span>
+                <p className="flex items-start gap-2">
+                  <Banknote className="h-4 w-4 text-[#174E36] shrink-0 mt-0.5" />
+                  <span><strong>Full Cash Bookings:</strong> Cancellations made less than 24 hours before the slot are marked as late cancellations. 3 late cancellations within 90 days temporarily disables the Full Cash option.</span>
                 </p>
               </div>
             </div>
@@ -439,16 +438,16 @@ export default function TurfPage() {
 
           {/* Owner details */}
           {turf.owner && (
-            <div className="rounded-3xl border border-zinc-200 bg-zinc-50 p-6">
-              <h3 className="font-black text-zinc-900">Hosted by</h3>
+            <div className="rounded-3xl border border-[#E5E7E3] bg-white p-6 shadow-xs">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#525252]">Venue Operator</h3>
               <div className="mt-4 flex items-center gap-4">
-                <div className="grid h-12 w-12 place-items-center rounded-full bg-lime-400 text-xl font-black text-zinc-950">
+                <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#174E36] text-lg font-bold text-white shadow-2xs">
                   {turf.owner.name.slice(0, 1)}
                 </div>
                 <div>
-                  <p className="font-bold text-zinc-900">{turf.owner.name}</p>
-                  <p className="text-sm text-zinc-500 flex items-center gap-1.5 mt-1">
-                    <Phone className="h-3.5 w-3.5 text-zinc-400" />
+                  <p className="text-base font-bold text-[#1C1C1C]">{turf.owner.name}</p>
+                  <p className="text-xs text-[#525252] flex items-center gap-1.5 mt-1 font-medium tabular-nums font-data">
+                    <Phone className="h-3.5 w-3.5 text-[#174E36]" />
                     <span>{turf.owner.contactNumber}</span>
                   </p>
                 </div>
@@ -456,19 +455,19 @@ export default function TurfPage() {
             </div>
           )}
 
-          <hr className="border-zinc-200" />
+          <hr className="border-[#E5E7E3]" />
 
           {/* Reviews List */}
           <div>
-            <h2 className="text-xl font-black text-zinc-900">Reviews & Ratings</h2>
+            <h2 className="font-heading text-lg sm:text-xl font-bold text-[#1C1C1C]">Reviews &amp; Ratings</h2>
             {turf.customerReviews && turf.customerReviews.length > 0 ? (
-              <div className="mt-5 space-y-6">
+              <div className="mt-5 space-y-4">
                 {turf.customerReviews.map((review) => (
-                  <div key={review.id} className="space-y-2 border-b border-zinc-100 pb-5 last:border-0 last:pb-0">
+                  <div key={review.id} className="rounded-2xl border border-[#E5E7E3] bg-white p-5 shadow-2xs space-y-2">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="font-bold text-zinc-900">{review.reviewerName}</p>
-                        <p className="text-xs text-zinc-400">
+                        <p className="text-sm font-bold text-[#1C1C1C]">{review.reviewerName}</p>
+                        <p className="text-xs text-[#525252] font-medium tabular-nums font-data">
                           {new Date(review.createdAt).toLocaleDateString("en-IN", {
                             day: "numeric",
                             month: "short",
@@ -478,57 +477,76 @@ export default function TurfPage() {
                       </div>
                       {renderStars(review.rating)}
                     </div>
-                    {review.comment && <p className="text-sm leading-6 text-zinc-600">{review.comment}</p>}
+                    {review.comment && <p className="text-sm text-[#525252] font-normal leading-relaxed">{review.comment}</p>}
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="mt-4 text-sm text-zinc-500">No reviews yet. Be the first to review after your game!</p>
+              <p className="mt-4 text-xs sm:text-sm font-normal text-[#525252]">
+                No reviews recorded yet for this venue. Be the first to play and review!
+              </p>
             )}
           </div>
         </article>
 
-        {/* Right Column: Sticky Booking Widget */}
+        {/* Right Column: Sticky Booking Widget (Desktop) */}
         <aside className="hidden lg:block h-fit lg:sticky lg:top-24">
-          <div className="rounded-3xl border border-zinc-200 bg-white p-6 shadow-xl">
-            <div className="space-y-1">
-              <span className="text-sm text-zinc-500">Starting from</span>
-              <p className="text-3xl font-black text-zinc-900">
-                ₹{startingPrice}
-                <span className="text-sm font-normal text-zinc-500"> / hour</span>
-              </p>
-            </div>
+          <div className="rounded-3xl border border-[#E5E7E3] bg-white p-6 shadow-xl shadow-black/5">
+            <span className="text-xs font-semibold text-[#525252]">Starting from</span>
+            <p className="mt-1 text-3xl font-extrabold text-[#174E36] tabular-nums font-data">
+              ₹{startingPrice}
+              <span className="text-sm font-normal text-[#525252]"> / hour</span>
+            </p>
             
             <div className="mt-6 space-y-4">
-              <div className="rounded-2xl bg-zinc-50 p-4 space-y-3">
-                <div className="flex justify-between items-center text-xs text-zinc-600">
+              <div className="rounded-2xl bg-[#F7F8F6] p-4 space-y-3 border border-[#E5E7E3]">
+                <div className="flex justify-between items-center text-xs text-[#525252] font-medium">
                   <span className="flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-zinc-400" />
+                    <Calendar className="h-3.5 w-3.5 text-[#174E36]" />
                     Instant confirmation
                   </span>
-                  <span className="flex items-center gap-1 font-bold text-green-700">
-                    <Zap className="h-3.5 w-3.5 text-green-600 fill-green-600" />
+                  <span className="flex items-center gap-1 font-bold text-[#16803C]">
+                    <Zap className="h-3.5 w-3.5 text-[#43B512] fill-[#43B512]" />
                     Available
                   </span>
                 </div>
-                <div className="flex justify-between items-center text-xs text-zinc-600">
+                <div className="flex justify-between items-center text-xs text-[#525252] font-medium border-t border-[#E5E7E3] pt-2.5">
                   <span className="flex items-center gap-1.5">
-                    <Ruler className="h-3.5 w-3.5 text-zinc-400" />
+                    <Ruler className="h-3.5 w-3.5 text-[#174E36]" />
                     Size
                   </span>
-                  <span className="font-bold">{turf.turfSize}</span>
+                  <span className="font-bold text-[#1C1C1C]">{turf.turfSize}</span>
                 </div>
               </div>
 
               <Link href={`/book-slot?turfId=${turf.id}`} className="block">
-                <Button className="w-full py-4 text-base font-black shadow-lg shadow-lime-300/40">
-                  Book Slot
+                <Button className="w-full py-3.5 text-sm font-semibold">
+                  Select Slots &amp; Book
                 </Button>
               </Link>
             </div>
           </div>
         </aside>
       </div>
+
+      {/* Floating Bottom Booking Bar on Mobile */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E5E7E3] bg-white/95 px-5 py-3.5 backdrop-blur-md shadow-2xl pb-safe flex items-center justify-between">
+        <div>
+          <span className="block text-xs font-medium text-[#525252]">
+            Starting from
+          </span>
+          <p className="text-xl sm:text-2xl font-extrabold text-[#174E36] tabular-nums font-data">
+            ₹{startingPrice}
+            <span className="text-xs font-normal text-[#525252]"> / hr</span>
+          </p>
+        </div>
+        <Link href={`/book-slot?turfId=${turf.id}`}>
+          <Button className="px-5 py-2.5 text-sm font-semibold">
+            Book Slot
+          </Button>
+        </Link>
+      </div>
     </div>
   );
 }
+
