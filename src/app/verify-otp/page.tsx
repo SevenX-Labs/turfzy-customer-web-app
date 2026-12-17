@@ -19,7 +19,13 @@ export default function VerifyOtpPage() {
   const [secondsLeft, setSecondsLeft] = useState(RESEND_WAIT_SECONDS);
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(() => setPhone(sessionStorage.getItem("turfzy_login_phone") ?? ""));
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        setPhone(sessionStorage.getItem("turfzy_login_phone") ?? "");
+      } catch {
+        setPhone("");
+      }
+    });
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
@@ -47,7 +53,7 @@ export default function VerifyOtpPage() {
 
     try {
       const response = await authService.verifyOtp(phone, otp);
-      saveToken(response.accessToken);
+      saveToken(response.accessToken, response.refreshToken);
       router.replace(response.isNewUser ? "/profile/edit" : "/home");
     } catch (caughtError: unknown) {
       setError((caughtError as { message?: string }).message ?? "OTP verification failed.");
@@ -78,32 +84,32 @@ export default function VerifyOtpPage() {
   const formattedTime = `0:${String(secondsLeft).padStart(2, "0")}`;
 
   return (
-    <main className="relative grid min-h-screen place-items-center bg-[#F7F8F6] p-4 sm:p-6">
+    <main className="relative grid min-h-screen place-items-center bg-canvas p-4 sm:p-6">
       <form
         onSubmit={submit}
-        className="relative w-full max-w-md rounded-2xl border border-[#E5E7E3] bg-white p-7 shadow-lg shadow-zinc-950/5 sm:p-10"
+        className="relative w-full max-w-md rounded-2xl border border-line bg-surface p-7 shadow-lg shadow-ink/5 sm:p-10"
       >
         <div className="flex justify-between items-center">
           <Brand />
           <button
             type="button"
             onClick={() => router.push("/login")}
-            className="text-xs font-semibold text-[#525252] hover:text-[#174E36] transition"
+            className="min-h-[40px] px-2 text-xs font-semibold text-ink-muted hover:text-brand-deep transition"
           >
             ← Change Number
           </button>
         </div>
 
         <div className="mt-8">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF7E3] px-3 py-1 text-xs font-semibold text-[#174E36]">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand-deep">
             <span>Security Verification</span>
           </div>
-          <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1C1C] font-heading">
+          <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-ink font-heading">
             Enter your OTP
           </h1>
-          <p className="mt-2 text-sm leading-6 text-[#525252]">
+          <p className="mt-2 text-sm leading-6 text-ink-muted">
             We sent a six-digit code to{" "}
-            <span className="font-semibold text-[#1C1C1C]">
+            <span className="font-semibold text-ink tabular-nums font-data">
               {phone ? `+91 ${phone}` : "your mobile number"}
             </span>
             .
@@ -111,12 +117,12 @@ export default function VerifyOtpPage() {
         </div>
 
         <div className="mt-8">
-          <label htmlFor="otp" className="block text-xs font-semibold uppercase tracking-wider text-[#525252]">
+          <label htmlFor="otp" className="block text-xs font-semibold uppercase tracking-wider text-ink-muted">
             6-Digit Verification Code
           </label>
           <Field
             id="otp"
-            className="mt-2 h-14 text-center text-2xl font-bold tracking-[0.45em] sm:tracking-[0.55em] text-[#1C1C1C] focus:border-[#174E36] focus:ring-2 focus:ring-[#174E36]/20"
+            className="mt-2 h-14 text-center text-2xl sm:text-2xl font-bold tracking-[0.45em] sm:tracking-[0.55em] text-ink tabular-nums font-data focus:border-brand focus:ring-3 focus:ring-brand-soft"
             value={otp}
             onChange={(event) => {
               setOtp(event.target.value.replace(/\D/g, "").slice(0, 6));
@@ -129,43 +135,43 @@ export default function VerifyOtpPage() {
             placeholder="······"
             aria-describedby="otp-help otp-feedback"
           />
-          <p id="otp-help" className="mt-2 text-xs text-[#525252]">
+          <p id="otp-help" className="mt-2 text-xs text-ink-muted">
             Check your SMS messages for the 6-digit code.
           </p>
         </div>
 
         <div id="otp-feedback" aria-live="polite">
           {error && (
-            <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+            <p role="alert" className="mt-3 rounded-xl border border-error/25 bg-error/10 px-3.5 py-2.5 text-xs font-semibold text-error">
               {error}
             </p>
           )}
           {notice && (
-            <p className="mt-3 rounded-xl border border-[#43B512]/30 bg-[#EAF7E3] px-3.5 py-2.5 text-xs font-semibold text-[#174E36]">
+            <p className="mt-3 rounded-xl border border-brand/30 bg-brand-soft px-3.5 py-2.5 text-xs font-semibold text-brand-deep">
               {notice}
             </p>
           )}
         </div>
 
         <Button
-          className="mt-6 w-full py-3.5 text-xs font-semibold uppercase tracking-wider bg-[#174E36] hover:bg-[#123e2b] text-white shadow-xs"
+          className="mt-6 h-12 w-full text-xs font-semibold uppercase tracking-wider shadow-xs"
           disabled={busy || otp.length !== 6}
         >
-          {busy ? "Verifying…" : "Verify & Continue"}
+          <span>{busy ? "Verifying…" : "Verify & Continue"}</span>
         </Button>
 
-        <div className="mt-6 border-t border-[#E5E7E3] pt-5 text-center">
+        <div className="mt-6 border-t border-line pt-5 text-center">
           {secondsLeft > 0 ? (
-            <p className="text-xs text-[#525252]">
+            <p className="text-xs text-ink-muted">
               Resend code available in{" "}
-              <span className="font-bold tabular-nums text-[#1C1C1C]">{formattedTime}</span>
+              <span className="font-bold tabular-nums font-data text-ink">{formattedTime}</span>
             </p>
           ) : (
             <button
               type="button"
               onClick={resendOtp}
               disabled={resending}
-              className="text-xs font-bold text-[#174E36] underline decoration-[#43B512] decoration-2 underline-offset-4 transition hover:text-[#123e2b] disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-[40px] px-3 text-xs font-bold text-brand-deep underline decoration-brand decoration-2 underline-offset-4 transition hover:text-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {resending ? "Sending a new code…" : "Resend OTP"}
             </button>

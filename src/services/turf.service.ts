@@ -54,6 +54,7 @@ export const turfService = {
   newlyJoined: (params: Record<string, string | number | undefined> = {}) => api<ApiEnvelope<Turf[]>>(`/api/v3/turfs/newly-joined?${query(params)}`),
   recentlyViewed: (params: Record<string, string | number | undefined> = {}) => api<ApiEnvelope<Turf[]>>(`/api/v3/turfs/recently-viewed?${query(params)}`),
   getSaved: () => api<ApiEnvelope<{ turfDetails: Turf }[]>>("/api/v3/saved-turfs"),
-  save: (id: string, notes?: string) => request(`/api/v3/saved-turfs/${id}`, "POST", { notes }),
+  save: (id: string, notes?: string) =>
+    request(`/api/v3/saved-turfs/${id}`, "POST", notes ? { notes } : undefined),
   unsave: (id: string) => request(`/api/v3/saved-turfs/${id}`, "DELETE"),
 };

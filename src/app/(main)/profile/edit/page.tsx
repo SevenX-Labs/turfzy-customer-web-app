@@ -1,41 +1,128 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
-import { profileService } from "@/services";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { authService, profileService } from "@/services";
 import type { UserProfile } from "@/types/domain";
-import { Button, Field, Spinner } from "@/components/ui";
-import { ArrowLeft, Check, User, Mail, MapPin, Loader2 } from "lucide-react";
+import { Spinner } from "@/components/ui";
+import { ArrowLeft, Camera, Check, Loader2, Trash2, AlertCircle } from "lucide-react";
 
 export default function EditProfilePage() {
-  const [profile, setProfile] = useState<Partial<UserProfile>>({});
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [phone, setPhone] = useState("");
+  const [preferredSport, setPreferredSport] = useState<"FOOTBALL" | "CRICKET">("FOOTBALL");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
   const [saved, setSaved] = useState("");
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   useEffect(() => {
-    profileService
-      .get()
-      .then((r) => setProfile(r.data))
-      .finally(() => setBusy(false));
+    let active = true;
+    Promise.allSettled([profileService.get(), authService.getMe()])
+      .then(([profileRes, meRes]) => {
+        if (!active) return;
+        const p: Partial<UserProfile> | undefined =
+          profileRes.status === "fulfilled"
+            ? profileRes.value.data
+            : meRes.status === "fulfilled"
+            ? meRes.value.data?.profile
+            : undefined;
+        const mePhone =
+          meRes.status === "fulfilled" ? meRes.value.data?.phone : undefined;
+
+        if (p) {
+          setName(p.name || "");
+          setUsername(p.username || "");
+          setEmail(p.email || "");
+          setCity(p.city || p.currentCity || "");
+          setStateName(p.state || "");
+          setPincode(p.pincode || "");
+          setAvatarUrl(p.avatarUrl || null);
+          if (p.preferredSport === "CRICKET" || p.preferredSport === "FOOTBALL") {
+            setPreferredSport(p.preferredSport);
+          }
+          if (p.phone) setPhone(p.phone);
+        }
+        if (mePhone) setPhone(mePhone);
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const handleAvatarSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingAvatar(true);
+    setError("");
+    setSaved("");
+    const localPreview = URL.createObjectURL(file);
+    setAvatarUrl(localPreview);
+
+    try {
+      const res = (await profileService.uploadAvatar(file)) as {
+        avatarUrl?: string;
+        data?: { avatarUrl?: string };
+      };
+      const uploadedUrl = res?.avatarUrl ?? res?.data?.avatarUrl;
+      if (uploadedUrl) setAvatarUrl(uploadedUrl);
+      setSaved("Photo updated.");
+    } catch (err: unknown) {
+      setError((err as { message?: string })?.message || "Failed to upload photo.");
+    } finally {
+      setUploadingAvatar(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setUploadingAvatar(true);
+    setError("");
+    setSaved("");
+    try {
+      await profileService.deleteAvatar();
+      setAvatarUrl(null);
+      setSaved("Photo removed.");
+    } catch (err: unknown) {
+      setError((err as { message?: string })?.message || "Could not remove photo.");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSaved("");
+    setError("");
     setSaving(true);
     try {
       await profileService.update({
-        username: profile.username,
-        name: profile.name,
-        email: profile.email,
-        city: profile.city ?? undefined,
-        state: profile.state ?? undefined,
-        pincode: profile.pincode ?? undefined,
+        username: username.trim(),
+        name: name.trim(),
+        email: email.trim(),
+        city: city.trim() || undefined,
+        state: stateName.trim() || undefined,
+        pincode: pincode.trim() || undefined,
+        preferredSport,
       });
-      setSaved("Profile details saved successfully.");
-    } catch {
-      // silently handle
+      setSaved("Changes saved.");
+    } catch (err: unknown) {
+      setError((err as { message?: string })?.message || "Unable to save changes.");
     } finally {
       setSaving(false);
     }
@@ -49,146 +136,266 @@ export default function EditProfilePage() {
     );
   }
 
-  const edit = (key: keyof UserProfile) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setProfile((p) => ({ ...p, [key]: e.target.value }));
-  };
+  const initials = name ? name.trim().slice(0, 1).toUpperCase() : "P";
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
-      {/* Back button */}
-      <Link
-        href="/profile"
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 hover:text-zinc-900 transition mb-4"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        <span>Back to Profile</span>
-      </Link>
-
-      <div className="border-b border-zinc-200/80 pb-5">
-        <p className="text-[11px] font-black uppercase tracking-widest text-[#10271D]">
-          ACCOUNT MANAGEMENT
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-zinc-900">
-          Edit Profile Information
+    <div className="mx-auto max-w-2xl px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pb-24">
+      {/* Top Bar */}
+      <div className="flex items-center gap-3 pb-4">
+        <Link
+          href="/profile"
+          aria-label="Back to Profile"
+          className="flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors active:scale-95"
+        >
+          <ArrowLeft className="h-5 w-5" strokeWidth={1.75} />
+        </Link>
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+          Edit Profile
         </h1>
-        <p className="mt-1 text-xs text-zinc-500 font-medium">
-          Update your public nickname, contact address, and personal player details.
-        </p>
       </div>
 
-      <form onSubmit={submit} className="mt-6 rounded-3xl border border-zinc-200/90 bg-white p-6 sm:p-8 shadow-xs">
-        {saved && (
-          <div className="mb-6 flex items-center gap-2 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-bold text-emerald-800">
-            <Check className="h-4 w-4 text-emerald-600" />
-            <span>{saved}</span>
-          </div>
-        )}
+      {saved && (
+        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-brand/30 bg-brand-soft p-3.5 text-xs sm:text-sm font-semibold text-brand-deep">
+          <Check className="h-4 w-4 shrink-0" strokeWidth={2} />
+          <span>{saved}</span>
+        </div>
+      )}
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          {/* Name */}
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+      {error && (
+        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-error/25 bg-error/10 p-3.5 text-xs sm:text-sm font-semibold text-error">
+          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Avatar Upload Section */}
+      <div className="mb-5 flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploadingAvatar}
+          className="relative shrink-0 group active:scale-95 transition-transform"
+          aria-label="Upload profile photo"
+        >
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt={name || "Profile photo"}
+              className="h-18 w-18 rounded-full object-cover ring-2 ring-line"
+            />
+          ) : (
+            <div className="flex h-18 w-18 items-center justify-center rounded-full bg-brand font-heading text-2xl font-extrabold text-[#000000]">
+              {initials}
+            </div>
+          )}
+          <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-[#000000] ring-2 ring-surface">
+            {uploadingAvatar ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Camera className="h-3.5 w-3.5" strokeWidth={2} />
+            )}
+          </span>
+        </button>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/jpg,image/png,image/webp"
+          onChange={handleAvatarSelected}
+          className="hidden"
+        />
+
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-ink truncate">{name || "Player Photo"}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingAvatar}
+              className="min-h-[36px] rounded-full border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink hover:bg-line/40"
+            >
+              Change Photo
+            </button>
+            {avatarUrl && (
+              <button
+                type="button"
+                onClick={handleRemoveAvatar}
+                disabled={uploadingAvatar}
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-error hover:bg-error/10"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Remove</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Form Fields */}
+      <form id="edit-profile-form" onSubmit={submit} className="space-y-4">
+        <div className="rounded-2xl border border-line bg-surface p-4 sm:p-5 space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-ink-muted mb-1.5">
               Full Name *
             </label>
-            <Field
-              value={String(profile.name ?? "")}
-              onChange={edit("name")}
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               required
-              placeholder="e.g. Rahul Sharma"
+              placeholder="Rahul Sharma"
+              className="min-h-[46px] w-full rounded-xl border border-line bg-surface-2 px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted/60 focus:border-brand focus:bg-surface focus:outline-none"
             />
           </div>
 
-          {/* Username */}
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
+            <label className="block text-xs font-semibold text-ink-muted mb-1.5">
               Username *
             </label>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-400">@</span>
-              <Field
-                className="pl-8"
-                value={String(profile.username ?? "")}
-                onChange={edit("username")}
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-ink-muted">
+                @
+              </span>
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 required
-                placeholder="username"
+                placeholder="rahul_plays"
+                className="min-h-[46px] w-full rounded-xl border border-line bg-surface-2 pl-8 pr-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted/60 focus:border-brand focus:bg-surface focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Email */}
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
-              Email Address *
+            <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+              Email *
             </label>
-            <Field
+            <input
               type="email"
-              value={String(profile.email ?? "")}
-              onChange={edit("email")}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               required
               placeholder="you@domain.com"
+              className="min-h-[46px] w-full rounded-xl border border-line bg-surface-2 px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted/60 focus:border-brand focus:bg-surface focus:outline-none"
             />
           </div>
 
-          {/* City */}
+          {phone && (
+            <div>
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                Phone
+              </label>
+              <input
+                type="tel"
+                value={`+91 ${phone}`}
+                disabled
+                className="min-h-[46px] w-full rounded-xl border border-line bg-canvas px-3.5 text-base sm:text-sm text-ink-muted tabular-nums font-data"
+              />
+            </div>
+          )}
+
           <div>
-            <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
-              City
+            <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+              Primary Sport
             </label>
-            <Field
-              value={String(profile.city ?? "")}
-              onChange={edit("city")}
-              placeholder="e.g. Pune"
-            />
+            <div
+              role="radiogroup"
+              aria-label="Primary sport"
+              className="grid min-h-[46px] grid-cols-2 gap-1 rounded-xl border border-line bg-canvas dark:bg-[#18181B] p-1"
+            >
+              {(
+                [
+                  { value: "FOOTBALL", label: "Football" },
+                  { value: "CRICKET", label: "Cricket" },
+                ] as const
+              ).map((opt) => {
+                const active = preferredSport === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setPreferredSport(opt.value)}
+                    className={`rounded-lg text-sm font-semibold transition-colors ${
+                      active
+                        ? "bg-brand text-[#000000]"
+                        : "text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* State */}
-          <div>
-            <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
-              State
-            </label>
-            <Field
-              value={String(profile.state ?? "")}
-              onChange={edit("state")}
-              placeholder="e.g. Maharashtra"
-            />
-          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                City
+              </label>
+              <input
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Mumbai"
+                className="min-h-[46px] w-full rounded-xl border border-line bg-surface-2 px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted/60 focus:border-brand focus:bg-surface focus:outline-none"
+              />
+            </div>
 
-          {/* Pincode */}
-          <div>
-            <label className="block text-xs font-black uppercase tracking-wider text-zinc-700 mb-1.5">
-              Pincode / Postal Code
-            </label>
-            <Field
-              value={String(profile.pincode ?? "")}
-              onChange={edit("pincode")}
-              placeholder="411001"
-            />
+            <div>
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                State
+              </label>
+              <input
+                value={stateName}
+                onChange={(e) => setStateName(e.target.value)}
+                placeholder="Maharashtra"
+                className="min-h-[46px] w-full rounded-xl border border-line bg-surface-2 px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted/60 focus:border-brand focus:bg-surface focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                Pincode
+              </label>
+              <input
+                value={pincode}
+                onChange={(e) => setPincode(e.target.value)}
+                inputMode="numeric"
+                placeholder="400612"
+                className="min-h-[46px] w-full rounded-xl border border-line bg-surface-2 px-3.5 text-base sm:text-sm text-ink placeholder:text-ink-muted/60 focus:border-brand focus:bg-surface focus:outline-none tabular-nums font-data"
+              />
+            </div>
           </div>
         </div>
+      </form>
 
-        <div className="mt-8 flex items-center justify-end gap-3 border-t border-zinc-100 pt-6">
+      {/* Sticky Bottom Save Bar */}
+      <footer className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-0 left-0 right-0 lg:left-[260px] z-30 border-t border-line bg-surface dark:bg-[#0A0A0C] px-4 py-3 sm:px-6 lg:pb-safe">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <Link
             href="/profile"
-            className="rounded-xl border border-zinc-200 px-4 py-2.5 text-xs font-bold text-zinc-600 hover:bg-zinc-50 transition"
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-line bg-surface-2 px-5 text-sm font-semibold text-ink hover:bg-line/40 transition"
           >
             Cancel
           </Link>
-          <Button
+          <button
             type="submit"
-            disabled={saving}
-            className="bg-[#10271D] text-[#C7F36B] hover:bg-[#193B2A] transition px-6"
+            form="edit-profile-form"
+            disabled={saving || !name.trim() || !username.trim() || !email.trim()}
+            className="inline-flex h-11 flex-1 sm:flex-initial items-center justify-center gap-2 rounded-xl bg-brand px-6 text-sm font-semibold text-[#000000] transition-transform duration-100 hover:bg-brand-hover active:scale-[0.98] disabled:opacity-50"
           >
             {saving ? (
-              <span className="flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
+              <>
+                <Loader2 className="h-4 w-4 animate-spin text-[#000000]" />
                 <span>Saving...</span>
-              </span>
+              </>
             ) : (
-              "Save Changes"
+              <span>Save Changes</span>
             )}
-          </Button>
+          </button>
         </div>
-      </form>
+      </footer>
     </div>
   );
 }

@@ -1,22 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState, FormEvent } from "react";
-import { profileService, authService } from "@/services";
-import { getToken } from "@/lib/api";
-import type { UserProfile } from "@/types/domain";
-import { Button, Field } from "@/components/ui";
 import {
-  User,
+  profileService,
+  authService,
+  gamificationService,
+  turfService,
+} from "@/services";
+import { getToken } from "@/lib/api";
+import type { Turf, UserProfile } from "@/types/domain";
+import { Button, Field, Spinner } from "@/components/ui";
+import {
   Calendar,
   Settings,
   HelpCircle,
   MapPin,
-  Mail,
-  Phone,
   ChevronRight,
-  ShieldCheck,
   Edit3,
   Trophy,
   Check,
@@ -24,21 +24,45 @@ import {
   AlertCircle,
   LogIn,
   Loader2,
+  Camera,
+  Bookmark,
+  Bell,
+  X,
+  Trash2,
 } from "lucide-react";
 
 type ProfileState = "LOADING" | "READY" | "INCOMPLETE" | "ERROR" | "UNAUTHENTICATED";
 
+type PlayerMiniStats = {
+  matches: number;
+  hours: number;
+  rank: number | null;
+};
+
+type SavedTurfRow = {
+  savedId?: string;
+  turfDetails: Turf;
+};
+
 export default function ProfilePage() {
-  const router = useRouter();
   const [state, setState] = useState<ProfileState>("LOADING");
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [phone, setPhone] = useState("");
+  const [stats, setStats] = useState<PlayerMiniStats>({
+    matches: 0,
+    hours: 0,
+    rank: null,
+  });
   const [errorMsg, setErrorMsg] = useState("");
-  const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState("");
 
-  // Form edit fields
+  // Saved Turfs modal state
+  const [savedOpen, setSavedOpen] = useState(false);
+  const [savedLoading, setSavedLoading] = useState(false);
+  const [savedTurfs, setSavedTurfs] = useState<SavedTurfRow[]>([]);
+
+  // Incomplete profile setup fields
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -46,6 +70,20 @@ export default function ProfilePage() {
   const [stateName, setStateName] = useState("");
   const [pincode, setPincode] = useState("");
   const [preferredSport, setPreferredSport] = useState<"FOOTBALL" | "CRICKET">("FOOTBALL");
+
+  const populateProfile = (p: UserProfile) => {
+    setProfile(p);
+    setName(p.name || "");
+    setUsername(p.username || "");
+    setEmail(p.email || "");
+    setCity(p.city || p.currentCity || "");
+    setStateName(p.state || "");
+    setPincode(p.pincode || "");
+    if (p.phone) setPhone(p.phone);
+    if (p.preferredSport === "CRICKET" || p.preferredSport === "FOOTBALL") {
+      setPreferredSport(p.preferredSport);
+    }
+  };
 
   const loadProfile = async () => {
     setState("LOADING");
@@ -58,379 +96,301 @@ export default function ProfilePage() {
       return;
     }
 
+    // Fetch gamification overview in parallel (non-blocking)
+    gamificationService
+      .overall()
+      .then((res) => {
+        const raw = res as Record<string, unknown>;
+        const data = (raw?.data !== undefined ? raw.data : raw) as {
+          totalMatches?: number;
+          totalHours?: number;
+          leaderboard?: {
+            currentUser?: { rank?: number; totalMatches?: number; totalHours?: number };
+          };
+        };
+        const current = data?.leaderboard?.currentUser;
+        setStats({
+          matches: data?.totalMatches ?? current?.totalMatches ?? 0,
+          hours: data?.totalHours ?? current?.totalHours ?? 0,
+          rank: current?.rank ?? null,
+        });
+      })
+      .catch(() => {});
+
     try {
-      // 1. Try to fetch profile directly
       const res = await profileService.get();
       if (res && res.data) {
         populateProfile(res.data);
         setState("READY");
         return;
       }
-    } catch (caughtError: any) {
-      if (caughtError?.status === 401) {
+    } catch (caughtError: unknown) {
+      if ((caughtError as { status?: number })?.status === 401) {
         setState("UNAUTHENTICATED");
         return;
       }
     }
 
-    // 2. Fallback to auth getMe to inspect user account
     try {
       const meRes = await authService.getMe();
       const meData = meRes?.data;
-      if (meData?.phone) {
-        setPhone(meData.phone);
-      }
+      if (meData?.phone) setPhone(meData.phone);
 
       if (meData?.profile) {
         populateProfile(meData.profile);
         setState("READY");
       } else {
-        // User is logged in but hasn't created a profile yet
         setState("INCOMPLETE");
       }
-    } catch (meError: any) {
-      if (meError?.status === 401) {
+    } catch (meError: unknown) {
+      const errObj = meError as { status?: number; message?: string };
+      if (errObj?.status === 401) {
         setState("UNAUTHENTICATED");
       } else {
-        setErrorMsg(meError?.message || "Could not load profile. Please verify your internet connection.");
+        setErrorMsg(errObj?.message || "Could not load profile.");
         setState("ERROR");
       }
     }
   };
 
-  const populateProfile = (p: UserProfile) => {
-    setProfile(p);
-    setName(p.name || "");
-    setUsername(p.username || "");
-    setEmail(p.email || "");
-    setCity(p.city || "");
-    setStateName(p.state || "");
-    setPincode(p.pincode || "");
-    if (p.phone) setPhone(p.phone);
-    if (p.preferredSport === "CRICKET" || p.preferredSport === "FOOTBALL") {
-      setPreferredSport(p.preferredSport);
+  useEffect(() => {
+    void loadProfile();
+  }, []);
+
+  const openSavedTurfs = async () => {
+    setSavedOpen(true);
+    setSavedLoading(true);
+    try {
+      const res = await turfService.getSaved();
+      const list = Array.isArray(res) ? res : res?.data ?? [];
+      setSavedTurfs(list as SavedTurfRow[]);
+    } catch {
+      setSavedTurfs([]);
+    } finally {
+      setSavedLoading(false);
     }
   };
 
-  useEffect(() => {
-    loadProfile();
-  }, []);
+  const removeSavedTurf = async (turfId: string) => {
+    setSavedTurfs((prev) => prev.filter((row) => row.turfDetails?.id !== turfId));
+    try {
+      await turfService.unsave(turfId);
+    } catch {
+      // ignore
+    }
+  };
 
-  const handleSaveProfile = async (e: FormEvent) => {
+  const handleCreateProfile = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setErrorMsg("");
     setSaveSuccess("");
 
     try {
-      if (state === "INCOMPLETE") {
-        // Create new profile
-        const createRes = await profileService.create({
-          name: name.trim(),
-          username: username.trim(),
-          email: email.trim(),
-          city: city.trim() || undefined,
-          state: stateName.trim() || undefined,
-          pincode: pincode.trim() || undefined,
-          preferredSport,
-          phone: phone || undefined,
-        });
+      const createRes = await profileService.create({
+        name: name.trim(),
+        username: username.trim(),
+        email: email.trim(),
+        city: city.trim() || undefined,
+        state: stateName.trim() || undefined,
+        pincode: pincode.trim() || undefined,
+        preferredSport,
+        phone: phone || undefined,
+      });
 
-        if (createRes?.data) {
-          populateProfile(createRes.data);
-        }
-        setState("READY");
-        setIsEditing(false);
-        setSaveSuccess("Profile created successfully!");
-      } else {
-        // Update existing profile
-        const updateRes = await profileService.update({
-          name: name.trim(),
-          username: username.trim(),
-          email: email.trim(),
-          city: city.trim() || undefined,
-          state: stateName.trim() || undefined,
-          pincode: pincode.trim() || undefined,
-          preferredSport,
-        });
-
-        if (updateRes?.data) {
-          populateProfile(updateRes.data);
-        } else if (profile) {
-          setProfile({
-            ...profile,
-            name: name.trim(),
-            username: username.trim(),
-            email: email.trim(),
-            city: city.trim(),
-            state: stateName.trim(),
-            pincode: pincode.trim(),
-            preferredSport,
-          });
-        }
-        setIsEditing(false);
-        setSaveSuccess("Profile details updated successfully!");
-      }
-    } catch (saveErr: any) {
-      setErrorMsg(saveErr?.message || "Failed to save profile. Please check your inputs.");
+      if (createRes?.data) populateProfile(createRes.data);
+      setState("READY");
+      setSaveSuccess("Profile created.");
+    } catch (saveErr: unknown) {
+      setErrorMsg(
+        (saveErr as { message?: string })?.message ||
+          "Failed to create profile. Please check your inputs."
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  // =========================================================
-  // STATE 1: LOADING
-  // =========================================================
   if (state === "LOADING") {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="rounded-2xl border border-[#E5E7E3] bg-white p-8 shadow-2xs animate-pulse">
-          <div className="flex items-center gap-4">
-            <div className="h-16 w-16 rounded-full bg-[#E5E7E3]" />
-            <div className="space-y-2 flex-1">
-              <div className="h-5 w-40 rounded bg-[#E5E7E3]" />
-              <div className="h-3 w-28 rounded bg-[#E5E7E3]" />
-            </div>
-          </div>
-          <div className="mt-8 grid grid-cols-2 gap-4">
-            <div className="h-10 rounded-xl bg-[#E5E7E3]/60" />
-            <div className="h-10 rounded-xl bg-[#E5E7E3]/60" />
-          </div>
+      <div className="grid min-h-[60vh] place-items-center">
+        <div className="flex flex-col items-center gap-3">
+          <Spinner />
+          <p className="text-xs font-semibold text-ink-muted">Loading profile...</p>
         </div>
       </div>
     );
   }
 
-  // =========================================================
-  // STATE 2: UNAUTHENTICATED
-  // =========================================================
   if (state === "UNAUTHENTICATED") {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF7E3] text-[#174E36] mb-4">
-          <LogIn className="h-6 w-6 stroke-[1.8]" />
-        </div>
-        <h2 className="font-heading text-xl font-bold text-[#1C1C1C]">
-          Sign in required
-        </h2>
-        <p className="mt-2 text-sm text-[#525252] leading-relaxed">
-          You need an active session to view and manage your player profile and match passes.
+        <LogIn className="mx-auto h-8 w-8 text-brand mb-3" strokeWidth={1.75} />
+        <h2 className="font-heading text-xl font-bold text-ink">Sign in required</h2>
+        <p className="mt-1.5 text-sm text-ink-muted">
+          Sign in to view your player card and bookings.
         </p>
         <Link
           href="/login"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#174E36] px-6 py-2.5 text-sm font-semibold text-white shadow-2xs hover:bg-[#123e2b]"
+          className="mt-6 inline-flex h-11 items-center justify-center rounded-xl bg-brand px-6 text-sm font-semibold text-[#000000] hover:bg-brand-hover"
         >
-          <span>Go to Sign In</span>
-          <ChevronRight className="h-4 w-4" />
+          Sign In
         </Link>
       </div>
     );
   }
 
-  // =========================================================
-  // STATE 3: ERROR WITH RETRY
-  // =========================================================
   if (state === "ERROR") {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-[#DC2626] mb-4">
-          <AlertCircle className="h-6 w-6 stroke-[1.8]" />
-        </div>
-        <h2 className="font-heading text-xl font-bold text-[#1C1C1C]">
-          Could not retrieve profile
-        </h2>
-        <p className="mt-2 text-sm text-[#525252] leading-relaxed">
-          {errorMsg || "We were unable to communicate with the player service. Please retry."}
-        </p>
-        <div className="mt-6 flex justify-center gap-3">
-          <button
-            onClick={loadProfile}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#174E36] px-5 py-2.5 text-sm font-semibold text-white shadow-2xs hover:bg-[#123e2b]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Try Again</span>
-          </button>
-        </div>
+        <AlertCircle className="mx-auto h-8 w-8 text-error mb-3" strokeWidth={1.75} />
+        <h2 className="font-heading text-xl font-bold text-ink">Could not load profile</h2>
+        <p className="mt-1.5 text-sm text-ink-muted">{errorMsg}</p>
+        <button
+          onClick={loadProfile}
+          className="mt-6 inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-[#000000] hover:bg-brand-hover"
+        >
+          <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+          <span>Try Again</span>
+        </button>
       </div>
     );
   }
 
-  // Quick navigation items
-  const navLinks = [
-    {
-      title: "My Bookings",
-      desc: "Upcoming match passes and game history",
-      href: "/bookings",
-      icon: Calendar,
-    },
-    {
-      title: "Player Arena & Ranks",
-      desc: "City leaderboard, active streak and points",
-      href: "/leaderboard",
-      icon: Trophy,
-    },
-    {
-      title: "Account Settings",
-      desc: "Notification preferences and legal terms",
-      href: "/settings",
-      icon: Settings,
-    },
-    {
-      title: "Support & FAQs",
-      desc: "Get help with venues or booking queries",
-      href: "/support",
-      icon: HelpCircle,
-    },
-  ];
-
-  const initials = profile?.name ? profile.name.slice(0, 1).toUpperCase() : "P";
+  const initials = profile?.name ? profile.name.trim().slice(0, 1).toUpperCase() : "P";
+  const displayCity = profile?.city || profile?.currentCity;
+  const sportLabel =
+    profile?.preferredSport === "CRICKET"
+      ? "Cricket"
+      : profile?.preferredSport === "FOOTBALL"
+      ? "Football"
+      : null;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
-      {/* Page Header */}
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-[#E5E7E3] pb-5">
-        <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#174E36]">
-            <User className="h-3.5 w-3.5 text-[#16803C]" />
-            <span>Player Account</span>
-          </div>
-          <h1 className="mt-1 font-heading text-[26px] sm:text-[30px] lg:text-[34px] font-extrabold tracking-tight text-[#1C1C1C] leading-[1.2]">
-            {state === "INCOMPLETE" ? "Complete Your Profile" : "Profile & Preferences"}
-          </h1>
-          <p className="mt-1 text-xs sm:text-sm text-[#525252] leading-relaxed">
-            {state === "INCOMPLETE"
-              ? "Set up your player nickname and details to start booking sports turfs."
-              : "Manage your personal player details, city location, and contact information."}
-          </p>
-        </div>
-
-        {state === "READY" && !isEditing && (
-          <button
-            onClick={() => setIsEditing(true)}
-            className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7E3] bg-white px-4 py-2.5 text-sm font-semibold text-[#1C1C1C] shadow-2xs hover:bg-[#F7F8F6] active:scale-95"
+    <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8 space-y-6">
+      {/* Clean Page Header */}
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+          {state === "INCOMPLETE" ? "Complete Profile" : "Profile"}
+        </h1>
+        {state === "READY" && (
+          <Link
+            href="/profile/edit"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3.5 text-xs sm:text-sm font-semibold text-ink hover:bg-line/40 active:scale-95"
           >
-            <Edit3 className="h-3.5 w-3.5 text-[#174E36]" />
-            <span>Edit Profile</span>
-          </button>
+            <Edit3 className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} />
+            <span>Edit</span>
+          </Link>
         )}
       </div>
 
-      {/* Success Notification Banner */}
       {saveSuccess && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#16803C]/20 bg-[#EAF7E3] p-3 text-xs font-semibold text-[#16803C]">
-          <Check className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-2xl border border-brand/30 bg-brand-soft p-3.5 text-xs sm:text-sm font-semibold text-brand-deep">
+          <Check className="h-4 w-4 shrink-0" strokeWidth={2} />
           <span>{saveSuccess}</span>
         </div>
       )}
 
-      {/* Error Feedback */}
       {errorMsg && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-[#DC2626]">
-          <AlertCircle className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-2xl border border-error/25 bg-error/10 p-3.5 text-xs sm:text-sm font-semibold text-error">
+          <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* ========================================================= */}
-      {/* PROFILE CARD (VIEW MODE)                                  */}
+      {/* 1. PLAYER CARD HERO                                       */}
       {/* ========================================================= */}
-      {state === "READY" && !isEditing && (
-        <div className="mt-6 rounded-2xl border border-[#E5E7E3] bg-white p-6 shadow-2xs">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
+      {state === "READY" && (
+        <section className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+          <div className="flex items-center gap-4">
+            {/* Avatar with tap-to-edit camera badge */}
+            <Link
+              href="/profile/edit"
+              aria-label="Edit avatar and profile"
+              className="relative shrink-0 group active:scale-95 transition-transform"
+            >
               {profile?.avatarUrl ? (
                 <img
                   src={profile.avatarUrl}
-                  alt=""
-                  className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl object-cover ring-2 ring-[#E5E7E3]"
+                  alt={profile.name}
+                  className="h-18 w-18 sm:h-20 sm:w-20 rounded-full object-cover ring-2 ring-line"
                 />
               ) : (
-                <div className="flex h-16 w-16 sm:h-20 sm:w-20 shrink-0 items-center justify-center rounded-2xl bg-[#174E36] font-heading text-2xl font-bold text-white shadow-2xs">
+                <div className="flex h-18 w-18 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-brand font-heading text-2xl font-extrabold text-[#000000]">
                   {initials}
                 </div>
               )}
+              <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-[#000000] ring-2 ring-surface">
+                <Camera className="h-3.5 w-3.5" strokeWidth={2} />
+              </span>
+            </Link>
 
-              <div className="min-w-0">
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF7E3] border border-[#16803C]/20 px-2.5 py-0.5 text-xs font-bold text-[#16803C]">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Verified Player</span>
-                </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-heading text-xl sm:text-2xl font-extrabold tracking-tight text-ink truncate">
+                {profile?.name}
+              </h2>
 
-                <h2 className="mt-1 font-heading text-xl sm:text-2xl font-bold text-[#1C1C1C] truncate">
-                  {profile?.name}
-                </h2>
-                <p className="text-sm font-medium text-[#525252]">
-                  @{profile?.username}
-                </p>
-
-                <div className="mt-2.5 flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[#525252]">
-                  {profile?.email && (
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <Mail className="h-3.5 w-3.5 text-[#174E36]" />
-                      <span>{profile.email}</span>
-                    </span>
-                  )}
-                  {phone && (
-                    <span className="flex items-center gap-1.5 font-medium tabular-nums font-data">
-                      <Phone className="h-3.5 w-3.5 text-[#174E36]" />
-                      <span>+91 {phone}</span>
-                    </span>
-                  )}
-                  {(profile?.city || profile?.state) && (
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <MapPin className="h-3.5 w-3.5 text-[#43B512]" />
-                      <span>
-                        {[profile.city, profile.state].filter(Boolean).join(", ")}
-                      </span>
-                    </span>
-                  )}
-                </div>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted">
+                <span className="truncate">@{profile?.username}</span>
+                {displayCity && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-0.5 text-ink">
+                    <MapPin className="h-3 w-3 text-brand" strokeWidth={1.75} />
+                    <span>{displayCity}</span>
+                  </span>
+                )}
+                {sportLabel && (
+                  <span className="rounded-full bg-brand-soft px-2.5 py-0.5 font-semibold text-brand-deep">
+                    {sportLabel}
+                  </span>
+                )}
               </div>
-            </div>
 
-            <button
-              onClick={() => setIsEditing(true)}
-              className="self-start sm:self-auto inline-flex items-center gap-1.5 rounded-xl bg-[#174E36] px-4 py-2.5 text-sm font-semibold text-white shadow-2xs hover:bg-[#123e2b]"
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-              <span>Edit Details</span>
-            </button>
+              {(profile?.email || phone) && (
+                <p className="mt-1.5 text-xs text-ink-muted truncate tabular-nums font-data">
+                  {[profile?.email, phone ? `+91 ${phone}` : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+
+          {/* 3-Column Inline Stat Strip */}
+          <div className="mt-5 grid grid-cols-3 divide-x divide-line border-t border-line pt-4 text-center">
+            <div>
+              <p className="font-heading text-xl sm:text-2xl font-extrabold text-ink tabular-nums font-data">
+                {stats.matches}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-ink-muted">Matches</p>
+            </div>
+            <div>
+              <p className="font-heading text-xl sm:text-2xl font-extrabold text-ink tabular-nums font-data">
+                {stats.hours % 1 === 0 ? stats.hours : stats.hours.toFixed(1)}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-ink-muted">Hours</p>
+            </div>
+            <div>
+              <p className="font-heading text-xl sm:text-2xl font-extrabold text-brand tabular-nums font-data">
+                {stats.rank ? `#${stats.rank}` : "—"}
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-ink-muted">Rank</p>
+            </div>
+          </div>
+        </section>
       )}
 
       {/* ========================================================= */}
-      {/* INLINE EDIT / PROFILE CREATION FORM                       */}
+      {/* INCOMPLETE PROFILE SETUP (FIRST-TIME USERS)               */}
       {/* ========================================================= */}
-      {(isEditing || state === "INCOMPLETE") && (
+      {state === "INCOMPLETE" && (
         <form
-          onSubmit={handleSaveProfile}
-          className="mt-6 rounded-2xl border border-[#E5E7E3] bg-white p-5 sm:p-7 shadow-2xs"
+          onSubmit={handleCreateProfile}
+          className="rounded-2xl border border-line bg-surface p-5 sm:p-6 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-[#E5E7E3] pb-4 mb-5">
-            <div>
-              <h2 className="font-heading text-lg font-bold text-[#1C1C1C]">
-                {state === "INCOMPLETE" ? "Player Registration" : "Edit Personal Details"}
-              </h2>
-              <p className="text-xs sm:text-sm text-[#525252] leading-relaxed">
-                Fields marked with an asterisk (*) are required.
-              </p>
-            </div>
-            {state === "READY" && (
-              <button
-                type="button"
-                onClick={() => setIsEditing(false)}
-                className="text-xs sm:text-sm font-semibold text-[#525252] hover:text-[#1C1C1C]"
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-
           <div className="grid gap-4 sm:grid-cols-2">
-            {/* Full Name */}
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-[#525252] mb-1.5">
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
                 Full Name *
               </label>
               <Field
@@ -441,13 +401,12 @@ export default function ProfilePage() {
               />
             </div>
 
-            {/* Username */}
             <div>
-              <label className="block text-xs font-semibold text-[#525252] mb-1.5">
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
                 Username *
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#525252]">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-muted">
                   @
                 </span>
                 <Field
@@ -460,9 +419,8 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Email Address */}
             <div>
-              <label className="block text-xs font-semibold text-[#525252] mb-1.5">
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
                 Email Address *
               </label>
               <Field
@@ -474,124 +432,245 @@ export default function ProfilePage() {
               />
             </div>
 
-            {/* Preferred Sport */}
             <div>
-              <label className="block text-xs font-semibold text-[#525252] mb-1.5">
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
                 Primary Sport
               </label>
-              <select
-                value={preferredSport}
-                onChange={(e) => setPreferredSport(e.target.value as "FOOTBALL" | "CRICKET")}
-                className="w-full rounded-xl border border-[#E5E7E3] bg-white px-3.5 py-2.5 text-sm font-normal text-[#1C1C1C] focus:border-[#174E36] focus:outline-none focus:ring-3 focus:ring-[#EAF7E3]"
+              <div
+                role="radiogroup"
+                aria-label="Primary sport"
+                className="grid min-h-[44px] grid-cols-2 gap-1 rounded-xl border border-line bg-surface-2 p-1"
               >
-                <option value="FOOTBALL">Football</option>
-                <option value="CRICKET">Cricket / Box Cricket</option>
-              </select>
+                {(
+                  [
+                    { value: "FOOTBALL", label: "Football" },
+                    { value: "CRICKET", label: "Cricket" },
+                  ] as const
+                ).map((opt) => {
+                  const active = preferredSport === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setPreferredSport(opt.value)}
+                      className={`rounded-lg text-xs sm:text-sm font-semibold transition-colors ${
+                        active
+                          ? "bg-brand text-[#000000]"
+                          : "text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* City */}
             <div>
-              <label className="block text-xs font-semibold text-[#525252] mb-1.5">
-                City / Region
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                City
               </label>
               <Field
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. Thane, Mumbai, Pune"
-              />
-            </div>
-
-            {/* State */}
-            <div>
-              <label className="block text-xs font-semibold text-[#525252] mb-1.5">
-                State
-              </label>
-              <Field
-                value={stateName}
-                onChange={(e) => setStateName(e.target.value)}
-                placeholder="Maharashtra"
-              />
-            </div>
-
-            {/* Pincode */}
-            <div>
-              <label className="block text-xs font-semibold text-[#525252] mb-1.5">
-                Postal Pincode
-              </label>
-              <Field
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value)}
-                placeholder="400612"
+                placeholder="Mumbai"
               />
             </div>
           </div>
 
-          <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-[#E5E7E3] pt-4">
-            {state === "READY" && (
-              <button
-                type="button"
-                onClick={() => setIsEditing(false)}
-                className="h-10 rounded-xl border border-[#E5E7E3] px-4 text-sm font-semibold text-[#1C1C1C] hover:bg-[#F7F8F6] transition"
-              >
-                Cancel
-              </button>
+          <Button
+            type="submit"
+            disabled={saving || !name.trim() || !username.trim() || !email.trim()}
+            className="w-full"
+          >
+            {saving ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Creating...</span>
+              </span>
+            ) : (
+              "Create Profile"
             )}
-            <Button
-              type="submit"
-              disabled={saving || !name.trim() || !username.trim() || !email.trim()}
-              className="h-10 px-6 text-sm font-semibold"
-            >
-              {saving ? (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Saving...</span>
-                </span>
-              ) : state === "INCOMPLETE" ? (
-                "Create Player Profile"
-              ) : (
-                "Save Changes"
-              )}
-            </Button>
-          </div>
+          </Button>
         </form>
       )}
 
       {/* ========================================================= */}
-      {/* QUICK ACCOUNT NAVIGATION TILES                            */}
+      {/* 2. QUICK ACTIONS GROUP                                    */}
       {/* ========================================================= */}
-      <div className="mt-7">
-        <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#525252] mb-3 px-1">
-          Account Shortcuts
-        </h3>
+      <section className="space-y-2">
+        <p className="px-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+          Quick Actions
+        </p>
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface divide-y divide-line">
+          <Link
+            href="/profile/edit"
+            className="flex min-h-[52px] items-center justify-between px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Edit3 className="h-5 w-5 shrink-0 text-ink-muted" strokeWidth={1.75} />
+              <span className="text-sm font-semibold text-ink">Edit Profile</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-ink-muted/60 shrink-0" strokeWidth={1.75} />
+          </Link>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          {navLinks.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="group flex items-center justify-between rounded-2xl border border-[#E5E7E3] bg-white p-4 shadow-2xs transition-all hover:border-[#174E36]/30 hover:bg-[#F7F8F6] active:scale-[0.99]"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF7E3] text-[#174E36] transition group-hover:bg-[#174E36] group-hover:text-white">
-                    <Icon className="h-5 w-5 stroke-[1.8]" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-heading text-sm sm:text-[15px] font-bold text-[#1C1C1C] group-hover:text-[#174E36] transition">
-                      {item.title}
-                    </p>
-                    <p className="text-xs text-[#525252] truncate">
-                      {item.desc}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#525252]/40 group-hover:translate-x-0.5 group-hover:text-[#174E36] transition" />
-              </Link>
-            );
-          })}
+          <Link
+            href="/bookings"
+            className="flex min-h-[52px] items-center justify-between px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Calendar className="h-5 w-5 shrink-0 text-ink-muted" strokeWidth={1.75} />
+              <span className="text-sm font-semibold text-ink">My Bookings</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-ink-muted/60 shrink-0" strokeWidth={1.75} />
+          </Link>
+
+          <button
+            type="button"
+            onClick={openSavedTurfs}
+            className="flex min-h-[52px] w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-surface-2/60 active:bg-surface-2"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Bookmark className="h-5 w-5 shrink-0 text-ink-muted" strokeWidth={1.75} />
+              <span className="text-sm font-semibold text-ink">Saved Turfs</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-ink-muted/60 shrink-0" strokeWidth={1.75} />
+          </button>
+
+          <Link
+            href="/notifications"
+            className="flex min-h-[52px] items-center justify-between px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Bell className="h-5 w-5 shrink-0 text-ink-muted" strokeWidth={1.75} />
+              <span className="text-sm font-semibold text-ink">Notifications</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-ink-muted/60 shrink-0" strokeWidth={1.75} />
+          </Link>
         </div>
-      </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* 3. PREFERENCES & SUPPORT GROUP                            */}
+      {/* ========================================================= */}
+      <section className="space-y-2">
+        <p className="px-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+          Preferences &amp; Support
+        </p>
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface divide-y divide-line">
+          <Link
+            href="/leaderboard"
+            className="flex min-h-[52px] items-center justify-between px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Trophy className="h-5 w-5 shrink-0 text-ink-muted" strokeWidth={1.75} />
+              <span className="text-sm font-semibold text-ink">Rankings</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-ink-muted/60 shrink-0" strokeWidth={1.75} />
+          </Link>
+
+          <Link
+            href="/settings"
+            className="flex min-h-[52px] items-center justify-between px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <Settings className="h-5 w-5 shrink-0 text-ink-muted" strokeWidth={1.75} />
+              <span className="text-sm font-semibold text-ink">Settings</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-ink-muted/60 shrink-0" strokeWidth={1.75} />
+          </Link>
+
+          <Link
+            href="/support"
+            className="flex min-h-[52px] items-center justify-between px-4 py-3 transition-colors hover:bg-surface-2/60 active:bg-surface-2"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <HelpCircle className="h-5 w-5 shrink-0 text-ink-muted" strokeWidth={1.75} />
+              <span className="text-sm font-semibold text-ink">Help &amp; Support</span>
+            </div>
+            <ChevronRight className="h-4 w-4 text-ink-muted/60 shrink-0" strokeWidth={1.75} />
+          </Link>
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* SAVED TURFS MODAL / SHEET                                 */}
+      {/* ========================================================= */}
+      {savedOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 sm:p-4"
+          onClick={() => setSavedOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Saved turfs"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border-t sm:border border-line bg-surface p-5 pb-safe animate-rise max-h-[80vh] flex flex-col"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
+            <div className="flex items-center justify-between pb-3 border-b border-line">
+              <h3 className="font-heading text-base font-bold text-ink">Saved Turfs</h3>
+              <button
+                type="button"
+                onClick={() => setSavedOpen(false)}
+                aria-label="Close"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-surface-2"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+
+            <div className="mt-3 flex-1 overflow-y-auto divide-y divide-line">
+              {savedLoading ? (
+                <div className="py-10 flex justify-center">
+                  <Spinner />
+                </div>
+              ) : savedTurfs.length === 0 ? (
+                <div className="py-10 text-center">
+                  <Bookmark className="mx-auto h-7 w-7 text-ink-muted mb-2" strokeWidth={1.75} />
+                  <p className="text-sm font-semibold text-ink">No saved turfs</p>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Bookmark grounds from Explore to access them quickly.
+                  </p>
+                </div>
+              ) : (
+                savedTurfs.map((row) => {
+                  const t = row.turfDetails;
+                  if (!t) return null;
+                  return (
+                    <div
+                      key={t.id}
+                      className="flex items-center justify-between gap-3 py-3"
+                    >
+                      <Link
+                        href={`/turfs/${t.id}`}
+                        onClick={() => setSavedOpen(false)}
+                        className="min-w-0 flex-1"
+                      >
+                        <p className="text-sm font-semibold text-ink truncate">{t.name}</p>
+                        <p className="text-xs text-ink-muted truncate">
+                          {[t.address, t.city].filter(Boolean).join(", ") || "Sports Venue"}
+                        </p>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void removeSavedTurf(t.id)}
+                        aria-label={`Remove ${t.name}`}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-error/10 hover:text-error"
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.75} />
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

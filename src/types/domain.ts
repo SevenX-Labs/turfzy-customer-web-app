@@ -1,4 +1,4 @@
-export type UserProfile = { id: string; authId?: string; username: string; name: string; email: string; phone?: string; dob?: string; gender?: string; avatarUrl?: string | null; city?: string | null; state?: string | null; pincode?: string | null; preferredSport?: string | null; address?: string | null };
+export type UserProfile = { id: string; authId?: string; username: string; name: string; email: string; phone?: string; dob?: string; gender?: string; avatarUrl?: string | null; city?: string | null; currentCity?: string | null; state?: string | null; pincode?: string | null; preferredSport?: string | null; address?: string | null };
 export type Turf = {
   id: string;
   name: string;

@@ -9,7 +9,6 @@ import {
   Calendar,
   Clock,
   MapPin,
-  ArrowRight,
   Ticket,
   RefreshCw,
 } from "lucide-react";
@@ -123,31 +122,32 @@ export default function BookingsPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
       {/* ========================================================= */}
-      {/* 1. COMPACT PAGE HEADER                                    */}
+      {/* 1. CLEAN PAGE HEADER                                      */}
       {/* ========================================================= */}
-      <div>
-        <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#174E36]">
-          <span className="h-2 w-2 rounded-full bg-[#43B512]" />
-          <span>Match Schedule &amp; History</span>
-        </div>
-        <h1 className="mt-1 font-heading text-[26px] sm:text-[30px] lg:text-[34px] font-extrabold tracking-tight text-[#1C1C1C] leading-[1.2]">
-          My Bookings
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+          Bookings
         </h1>
-        <p className="mt-1 text-xs sm:text-sm text-[#525252] leading-relaxed">
-          Manage your upcoming games, open entry passes, and view past reservations.
-        </p>
+        <button
+          type="button"
+          onClick={loadBookings}
+          aria-label="Refresh bookings"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors active:scale-95"
+        >
+          <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
+        </button>
       </div>
 
       {/* ========================================================= */}
-      {/* 2. CATEGORY TABS / SEGMENTED CONTROL                      */}
+      {/* 2. iOS SEGMENTED CONTROL TABS                             */}
       {/* ========================================================= */}
-      <div className="mt-6 flex items-center justify-between gap-3 border-b border-[#E5E7E3] pb-3">
-        <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto">
+      <div className="mt-4">
+        <div className="grid w-full sm:w-auto sm:max-w-md grid-cols-4 gap-1 rounded-xl border border-line bg-surface-2 p-1">
           {(
             [
               { key: "all", label: "All", count: counts.all },
               { key: "upcoming", label: "Upcoming", count: counts.upcoming },
-              { key: "past", label: "Past Games", count: counts.past },
+              { key: "past", label: "Past", count: counts.past },
               { key: "cancelled", label: "Cancelled", count: counts.cancelled },
             ] as const
           ).map(({ key, label, count }) => {
@@ -157,18 +157,18 @@ export default function BookingsPage() {
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-all ${
+                className={`inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg px-1 sm:px-2.5 py-1.5 text-[12px] sm:text-[13px] font-semibold whitespace-nowrap transition-transform duration-100 active:scale-[0.97] ${
                   active
-                    ? "bg-[#174E36] text-white shadow-2xs"
-                    : "text-[#525252] hover:bg-[#EAF7E3]/60 hover:text-[#174E36]"
+                    ? "bg-brand text-[#000000]"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 <span>{label}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums font-data ${
+                  className={`hidden sm:inline rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums font-data ${
                     active
-                      ? "bg-[#43B512] text-[#174E36]"
-                      : "bg-[#E5E7E3] text-[#525252]"
+                      ? "bg-[#000000]/15 text-[#000000]"
+                      : "bg-surface text-ink-muted"
                   }`}
                 >
                   {count}
@@ -177,24 +177,15 @@ export default function BookingsPage() {
             );
           })}
         </div>
-
-        <button
-          onClick={loadBookings}
-          className="hidden sm:inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#525252] hover:text-[#174E36]"
-          aria-label="Refresh bookings"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh</span>
-        </button>
       </div>
 
       {/* Error state */}
       {error && (
-        <div className="mt-6 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-xs sm:text-sm font-semibold text-[#DC2626]">
+        <div className="mt-6 flex items-center justify-between rounded-2xl border border-error/25 bg-error/10 p-4 text-xs sm:text-sm font-semibold text-error">
           <span>{error}</span>
           <button
             onClick={loadBookings}
-            className="underline hover:text-red-800"
+            className="min-h-[36px] px-2 underline hover:opacity-80"
           >
             Retry
           </button>
@@ -210,14 +201,14 @@ export default function BookingsPage() {
             {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="overflow-hidden rounded-2xl border border-[#E5E7E3] bg-white p-5 shadow-2xs animate-pulse space-y-3"
+                className="overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-2xs animate-pulse space-y-3"
               >
                 <div className="flex justify-between items-center">
-                  <div className="h-4 w-1/3 rounded bg-[#E5E7E3]/70" />
-                  <div className="h-4 w-20 rounded bg-[#E5E7E3]/50" />
+                  <div className="h-4 w-1/3 rounded bg-line/70" />
+                  <div className="h-4 w-20 rounded bg-line/50" />
                 </div>
-                <div className="h-5 w-1/2 rounded bg-[#E5E7E3]/60" />
-                <div className="h-4 w-1/4 rounded bg-[#E5E7E3]/40" />
+                <div className="h-5 w-1/2 rounded bg-line/60" />
+                <div className="h-4 w-1/4 rounded bg-line/40" />
               </div>
             ))}
           </div>
@@ -232,13 +223,13 @@ export default function BookingsPage() {
               return (
                 <div
                   key={b.id}
-                  className="group rounded-2xl border border-[#E5E7E3] bg-white p-5 shadow-2xs transition-all duration-150 hover:border-[#174E36]/30 hover:shadow-xs sm:p-6"
+                  className="group rounded-2xl border border-line bg-surface p-4 transition-colors duration-150 hover:border-ink-muted/35 sm:p-5"
                 >
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex flex-col gap-3.5 sm:flex-row sm:items-start sm:justify-between">
                     {/* Left: Venue & Timing Info */}
-                    <div className="flex items-start gap-4">
+                    <div className="flex items-start gap-3.5">
                       {/* Venue Image or Icon Thumbnail */}
-                      <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-xl bg-[#F7F8F6] border border-[#E5E7E3]">
+                      <div className="relative h-14 w-14 sm:h-18 sm:w-18 shrink-0 overflow-hidden rounded-xl bg-surface-2">
                         {image ? (
                           <img
                             src={image}
@@ -249,43 +240,43 @@ export default function BookingsPage() {
                             }}
                           />
                         ) : null}
-                        <div className="absolute inset-0 grid place-items-center bg-[#EAF7E3] text-[#174E36] -z-10">
-                          <Ticket className="h-6 w-6 stroke-[1.8]" />
+                        <div className="absolute inset-0 grid place-items-center bg-brand-soft text-brand -z-10">
+                          <Ticket className="h-5 w-5 stroke-[1.8]" />
                         </div>
                       </div>
 
                       {/* Details */}
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-mono font-semibold text-[#525252]">
+                          <span className="text-xs font-data font-semibold text-ink-muted tabular-nums">
                             #{b.displayId || b.id.slice(0, 8)}
                           </span>
                           <StatusBadge status={b.bookingStatus} />
                           {b.paymentStatus && (
-                            <span className="rounded-full bg-[#F7F8F6] border border-[#E5E7E3] px-2 py-0.5 text-[11px] font-semibold text-[#525252]">
-                              Pay: {b.paymentStatus}
+                            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                              {b.paymentStatus}
                             </span>
                           )}
                         </div>
 
-                        <h2 className="mt-1 font-heading text-[17px] sm:text-[18px] font-bold text-[#1C1C1C]">
+                        <h2 className="mt-1 font-heading text-base sm:text-lg font-bold text-ink truncate">
                           {b.turf?.name ?? "Sports Turf Booking"}
                         </h2>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-2.5 text-xs sm:text-[13px] text-[#525252]">
-                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F7F8F6] px-2.5 py-1 font-medium tabular-nums">
-                            <Calendar className="h-3.5 w-3.5 text-[#174E36]" />
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-[13px] text-ink-muted">
+                          <span className="inline-flex items-center gap-1.5 font-medium tabular-nums font-data">
+                            <Calendar className="h-3.5 w-3.5 text-ink-muted" />
                             <span>{formatDate(b.bookingDate)}</span>
                           </span>
-                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F7F8F6] px-2.5 py-1 font-medium tabular-nums">
-                            <Clock className="h-3.5 w-3.5 text-[#174E36]" />
+                          <span className="inline-flex items-center gap-1.5 font-medium tabular-nums font-data">
+                            <Clock className="h-3.5 w-3.5 text-ink-muted" />
                             <span>
-                              {formatTime(b.startTime)} - {formatTime(b.endTime)}
+                              {formatTime(b.startTime)} – {formatTime(b.endTime)}
                             </span>
                           </span>
                           {b.turf?.city && (
-                            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F7F8F6] px-2.5 py-1 font-medium">
-                              <MapPin className="h-3.5 w-3.5 text-[#43B512]" />
+                            <span className="inline-flex items-center gap-1.5 font-medium">
+                              <MapPin className="h-3.5 w-3.5 text-ink-muted" />
                               <span>{b.turf.city}</span>
                             </span>
                           )}
@@ -294,24 +285,22 @@ export default function BookingsPage() {
                     </div>
 
                     {/* Right: Price & Main Action */}
-                    <div className="flex items-center justify-between border-t border-[#E5E7E3]/60 pt-3 sm:border-0 sm:pt-0 sm:flex-col sm:items-end">
+                    <div className="flex items-center justify-between border-t border-line pt-3 sm:border-0 sm:pt-0 sm:flex-col sm:items-end">
                       <div>
-                        <span className="block text-xs font-medium text-[#525252] sm:text-right">
-                          Total Amount
+                        <span className="block text-[11px] font-medium text-ink-muted sm:text-right">
+                          Total
                         </span>
-                        <p className="font-heading text-xl sm:text-2xl font-extrabold text-[#174E36] tabular-nums font-data sm:text-right">
+                        <p className="font-heading text-lg sm:text-xl font-extrabold text-ink tabular-nums font-data sm:text-right">
                           ₹{b.amount}
                         </p>
                       </div>
 
-                      <div className="mt-2.5 flex items-center gap-2">
-                        {/* Open Pass / Ticket */}
+                      <div className="sm:mt-2.5 flex items-center gap-2">
                         <Link
                           href={`/bookings/${b.id}`}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#174E36] px-4 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:bg-[#123e2b] active:scale-95"
+                          className="inline-flex h-10 sm:h-11 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-[#000000] transition-transform duration-100 hover:bg-brand-hover active:scale-95"
                         >
-                          <span>View Ticket</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
+                          View Ticket
                         </Link>
                       </div>
                     </div>
@@ -325,27 +314,23 @@ export default function BookingsPage() {
           <Empty
             title={
               activeTab === "all"
-                ? "No bookings recorded yet"
-                : `No ${activeTab} reservations`
+                ? "No bookings yet"
+                : `No ${activeTab} bookings`
             }
             icon={Calendar}
             action={
               <Link
                 href="/turfs"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#174E36] px-5 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:bg-[#123e2b] active:scale-95"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-[#000000] transition hover:bg-brand-hover active:scale-95"
               >
-                <span>Find a Turf &amp; Book</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                Explore Turfs
               </Link>
             }
           >
-            {activeTab === "all"
-              ? "You haven't reserved any turf slots yet. Browse venues near you to schedule your first game."
-              : `You have no ${activeTab} match slots at this moment.`}
+            Pick a ground to lock in your next game.
           </Empty>
         )}
       </div>
     </div>
   );
 }
-

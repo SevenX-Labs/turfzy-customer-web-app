@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authService, profileService, notificationService } from "@/services";
-import { clearToken, getToken, saveToken } from "@/lib/api";
+import { clearToken, getToken, UNAUTHORIZED_EVENT } from "@/lib/api";
 import type { UserProfile } from "@/types/domain";
 import { Brand } from "@/components/ui";
 import { ToastProvider, useToast } from "@/components/toast";
@@ -62,42 +62,77 @@ function AppShellContent({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const authLostRef = useRef(false);
 
   useEffect(() => {
-    let token = getToken();
+    let cancelled = false;
+    authLostRef.current = false;
+
+    const handleUnauthorized = () => {
+      if (cancelled || authLostRef.current) return;
+      authLostRef.current = true;
+      router.replace("/login");
+    };
+
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+
+    // Wait for client hydration before inspecting persisted token
+    const token = getToken();
     if (!token) {
-      saveToken("guest_player_session");
-      token = "guest_player_session";
+      authLostRef.current = true;
+      router.replace("/login");
+      return () => {
+        cancelled = true;
+        window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+      };
     }
-    queueMicrotask(() => setReady(true));
-    // Fetch user profile
+
+    setReady(true);
+
+    // Fetch user profile (fallback cleanly to /auth/get-me on non-401 errors)
     profileService
       .get()
-      .then((response) => setProfile(response.data))
-      .catch(() => {
-        // Fallback to auth getMe if profile is still being setup
+      .then((response) => {
+        if (!cancelled && response?.data) setProfile(response.data);
+      })
+      .catch((err: unknown) => {
+        const status = (err as { status?: number })?.status;
+        if (status === 401 || cancelled || authLostRef.current) return;
         authService
           .getMe()
           .then((r) => {
-            if (r.data?.profile) setProfile(r.data.profile);
+            if (!cancelled && r.data?.profile) setProfile(r.data.profile);
           })
-          .catch(() => setProfile(null));
+          .catch(() => {
+            // Keep session on transient network/5xx errors; 401 triggers UNAUTHORIZED_EVENT once
+          });
       });
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    };
   }, [router]);
 
   useEffect(() => {
     if (!ready) return;
 
     const checkNotifications = async () => {
+      if (authLostRef.current) return;
+      const token = getToken();
+      if (!token) return;
+
       try {
         const response = await notificationService.inbox(1, 20);
-        const notifications = response.data || [];
-        const unread = notifications.filter((n) => !n.isRead);
+        const notifications = response?.data || [];
+        if (!Array.isArray(notifications)) return;
+
+        const unread = notifications.filter((n) => !n?.isRead);
         setUnreadCount(unread.length);
 
         const unreadGamification = unread.filter((notif) => {
-          const notifData = notif.data as Record<string, unknown> | undefined;
-          const type = notif.type || notifData?.type;
+          const notifData = notif?.data as Record<string, unknown> | undefined;
+          const type = notif?.type || notifData?.type;
           return (
             type === "GAMIFICATION_DECAY" ||
             type === "GAMIFICATION_PENALTY" ||
@@ -107,8 +142,8 @@ function AppShellContent({ children }: { children: ReactNode }) {
 
         for (const notif of unreadGamification) {
           let toastType: "info" | "gamification_decay" | "gamification_penalty" | "gamification_success" = "info";
-          const notifData = notif.data as Record<string, unknown> | undefined;
-          const type = notif.type || notifData?.type;
+          const notifData = notif?.data as Record<string, unknown> | undefined;
+          const type = notif?.type || notifData?.type;
 
           if (type === "GAMIFICATION_DECAY") toastType = "gamification_decay";
           else if (type === "GAMIFICATION_PENALTY") toastType = "gamification_penalty";
@@ -120,8 +155,8 @@ function AppShellContent({ children }: { children: ReactNode }) {
             new CustomEvent("gamification-update", { detail: notif })
           );
         }
-      } catch (err) {
-        console.error("Error polling notifications:", err);
+      } catch {
+        // 401 is handled once by UNAUTHORIZED_EVENT; silently ignore transient polling errors
       }
     };
 
@@ -147,10 +182,10 @@ function AppShellContent({ children }: { children: ReactNode }) {
 
   if (!ready) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#F7F8F6]">
+      <main className="grid min-h-screen place-items-center bg-canvas">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#E5E7E3] border-t-[#174E36]" />
-          <span className="font-heading text-xs font-semibold tracking-wider text-[#525252] uppercase">
+          <div className="h-7 w-7 animate-spin rounded-full border-2 border-line border-t-brand" />
+          <span className="font-heading text-xs font-semibold tracking-wider text-ink-muted uppercase">
             Loading Turfzy...
           </span>
         </div>
@@ -164,27 +199,27 @@ function AppShellContent({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8F6] text-[#1C1C1C] antialiased">
+    <div className="min-h-screen bg-canvas text-ink antialiased">
       {/* ========================================================= */}
       {/* DESKTOP SIDEBAR (lg: visible, fixed w-[260px])            */}
       {/* ========================================================= */}
       <aside
-        className="fixed inset-y-0 left-0 z-40 hidden w-[260px] flex-col border-r border-[#E5E7E3] bg-white px-4 py-5 lg:flex"
+        className="fixed inset-y-0 left-0 z-40 hidden w-[260px] flex-col border-r border-line bg-surface px-4 py-5 lg:flex"
         aria-label="Desktop primary navigation"
       >
         {/* Brand header */}
-        <div className="flex h-10 items-center px-2">
+        <div className="flex h-10 shrink-0 items-center px-2">
           <Link href="/home" className="flex items-center">
             <Brand />
           </Link>
         </div>
 
-        {/* Navigation Categories */}
-        <div className="mt-7 flex flex-1 flex-col justify-between">
-          <nav className="space-y-6" aria-label="Main menu">
+        {/* Navigation Categories (scrollable on short viewports so footer never clips) */}
+        <div className="mt-7 flex min-h-0 flex-1 flex-col justify-between">
+          <nav className="flex-1 space-y-6 overflow-y-auto pr-1 pb-4 scrollbar-none" aria-label="Main menu">
             {/* Primary Destinations */}
             <div>
-              <p className="px-3 text-xs font-bold uppercase tracking-wider text-[#525252]">
+              <p className="px-3 text-xs font-bold uppercase tracking-wider text-ink-muted">
                 Menu
               </p>
               <div className="mt-2 space-y-1">
@@ -196,22 +231,22 @@ function AppShellContent({ children }: { children: ReactNode }) {
                       <Link
                         key={href}
                         href={href}
-                        className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-all duration-150 ${
+                        className={`group flex min-h-[42px] items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold transition-colors duration-150 ${
                           active
-                            ? "bg-[#174E36] text-white shadow-2xs"
-                            : "text-[#525252] hover:bg-[#EAF7E3]/60 hover:text-[#174E36]"
+                            ? "bg-brand-soft text-brand-deep"
+                            : "text-ink-muted hover:bg-brand-soft/50 hover:text-ink"
                         }`}
                       >
                         <div className="flex items-center gap-3">
                           <Icon
                             className={`h-[18px] w-[18px] stroke-[1.8] ${
-                              active ? "text-[#43B512]" : "text-[#525252] group-hover:text-[#174E36]"
+                              active ? "text-brand" : "text-ink-muted group-hover:text-brand-deep"
                             }`}
                           />
                           <span>{label}</span>
                         </div>
                         {active && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#43B512]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-brand" />
                         )}
                       </Link>
                     );
@@ -221,7 +256,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
 
             {/* Account & Activity Section */}
             <div>
-              <p className="px-3 text-xs font-bold uppercase tracking-wider text-[#525252]">
+              <p className="px-3 text-xs font-bold uppercase tracking-wider text-ink-muted">
                 Account & Activity
               </p>
               <div className="mt-2 space-y-1">
@@ -234,34 +269,28 @@ function AppShellContent({ children }: { children: ReactNode }) {
                       <Link
                         key={href}
                         href={href}
-                        className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition-all duration-150 ${
+                        className={`group flex min-h-[42px] items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold transition-colors duration-150 ${
                           active
-                            ? "bg-[#174E36] text-white shadow-2xs"
-                            : "text-[#525252] hover:bg-[#EAF7E3]/60 hover:text-[#174E36]"
+                            ? "bg-brand-soft text-brand-deep"
+                            : "text-ink-muted hover:bg-brand-soft/50 hover:text-ink"
                         }`}
                       >
                         <div className="flex items-center gap-3">
                           <Icon
                             className={`h-[18px] w-[18px] stroke-[1.8] ${
-                              active ? "text-[#43B512]" : "text-[#525252] group-hover:text-[#174E36]"
+                              active ? "text-brand" : "text-ink-muted group-hover:text-brand-deep"
                             }`}
                           />
                           <span>{label}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           {isNotif && unreadCount > 0 && (
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
-                                active
-                                  ? "bg-[#43B512] text-[#174E36]"
-                                  : "bg-[#EAF7E3] text-[#16803C]"
-                              }`}
-                            >
+                            <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-[#000000] tabular-nums">
                               {unreadCount}
                             </span>
                           )}
                           {active && (
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#43B512]" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-brand" />
                           )}
                         </div>
                       </Link>
@@ -272,36 +301,36 @@ function AppShellContent({ children }: { children: ReactNode }) {
           </nav>
 
           {/* User Profile Card & Sign out at Bottom */}
-          <div className="border-t border-[#E5E7E3] pt-4">
+          <div className="shrink-0 border-t border-line pt-4">
             <Link
               href="/profile"
-              className="group flex items-center gap-3 rounded-xl p-2 transition hover:bg-[#EAF7E3]/40"
+              className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-brand-soft/50"
             >
               {profile?.avatarUrl ? (
                 <img
                   src={profile.avatarUrl}
                   alt=""
-                  className="h-9 w-9 rounded-full object-cover ring-1 ring-[#E5E7E3]"
+                  className="h-9 w-9 rounded-full object-cover ring-1 ring-line"
                 />
               ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#174E36] font-heading text-xs font-bold text-white shadow-2xs">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand font-heading text-xs font-bold text-[#000000]">
                   {initials}
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <span className="block truncate font-heading text-sm font-bold text-[#1C1C1C] group-hover:text-[#174E36]">
+                <span className="block truncate font-heading text-sm font-bold text-ink group-hover:text-brand-deep">
                   {profile?.name || "Player Account"}
                 </span>
-                <span className="block truncate text-xs text-[#525252] font-medium">
+                <span className="block truncate text-xs text-ink-muted font-medium">
                   @{profile?.username || "player"}
                 </span>
               </div>
-              <ChevronRight className="h-4 w-4 text-[#525252]/50 group-hover:text-[#174E36] group-hover:translate-x-0.5 transition" />
+              <ChevronRight className="h-4 w-4 text-ink-muted/60 group-hover:text-brand-deep group-hover:translate-x-0.5 transition-transform" />
             </Link>
 
             <button
               onClick={() => setLogoutDialogOpen(true)}
-              className="mt-1.5 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold text-[#525252] transition hover:bg-red-50 hover:text-[#DC2626] active:scale-[0.99]"
+              className="mt-1.5 flex min-h-[42px] w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold text-ink-muted transition-colors hover:bg-error/10 hover:text-error active:scale-[0.98]"
             >
               <LogOut className="h-4 w-4 text-current stroke-[1.8]" />
               <span>Sign out</span>
@@ -314,54 +343,50 @@ function AppShellContent({ children }: { children: ReactNode }) {
       {/* MAIN CONTENT REGION                                       */}
       {/* ========================================================= */}
       <div className="min-h-screen lg:pl-[260px]">
-        {/* Responsive Sticky Header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#E5E7E3] bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        {/* Responsive Sticky Header (solid AMOLED-clean surface) */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface dark:bg-[#0A0A0C] px-4 pt-safe sm:px-6 lg:px-8">
           {/* Mobile / Tablet: Brand Logo */}
-          <div className="flex items-center gap-3 lg:hidden">
-            <Link href="/home" className="flex items-center">
+          <div className="flex items-center lg:hidden">
+            <Link href="/home" className="flex min-h-[44px] items-center active:scale-[0.98] transition-transform duration-100">
               <Brand />
             </Link>
           </div>
 
-          {/* Desktop: Subtle contextual platform tagline */}
-          <div className="hidden lg:flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#43B512]" />
-            <span className="text-xs font-semibold text-[#525252] tracking-wide">
-              Official Turf Reservation &amp; Player Portal
-            </span>
+          {/* Desktop: Clean minimal topbar context */}
+          <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-ink-muted">
+            <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+            <span>Discover &amp; Book</span>
           </div>
 
-          {/* Right Header Controls */}
-          <div className="ml-auto flex items-center gap-2.5">
-            {/* Notifications Button */}
+          {/* Right Header Controls (clean icon buttons, no square borders) */}
+          <div className="ml-auto flex items-center gap-1">
             <Link
               href="/notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7E3] bg-white text-[#525252] transition hover:border-[#174E36]/30 hover:bg-[#F7F8F6] hover:text-[#174E36] active:scale-95 shadow-2xs"
+              className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-100 active:scale-[0.95] ${
+                isCurrentActive("/notifications")
+                  ? "bg-brand-soft text-brand"
+                  : "text-ink-muted hover:bg-surface-2 hover:text-ink"
+              }`}
               aria-label="View notifications"
             >
-              <Bell className="h-4 w-4 stroke-[1.8]" />
+              <Bell className="h-5 w-5 stroke-[1.8]" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#16803C] px-1 text-[9px] font-bold text-white ring-2 ring-white">
+                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-[#000000] ring-2 ring-surface dark:ring-[#0A0A0C] tabular-nums">
                   {unreadCount}
                 </span>
               )}
             </Link>
 
-            {/* Quick Profile Avatar Shortcut (Mobile only) */}
             <Link
-              href="/profile"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7E3] bg-white text-[#174E36] font-heading text-xs font-bold shadow-2xs lg:hidden"
-              aria-label="Profile"
+              href="/settings"
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-100 active:scale-[0.95] lg:hidden ${
+                isCurrentActive("/settings")
+                  ? "bg-brand-soft text-brand"
+                  : "text-ink-muted hover:bg-surface-2 hover:text-ink"
+              }`}
+              aria-label="Settings"
             >
-              {profile?.avatarUrl ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt=""
-                  className="h-full w-full rounded-xl object-cover"
-                />
-              ) : (
-                initials
-              )}
+              <Settings className="h-5 w-5 stroke-[1.8]" />
             </Link>
           </div>
         </header>
@@ -374,7 +399,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
       {/* MOBILE FIXED BOTTOM NAVIGATION BAR                        */}
       {/* ========================================================= */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E5E7E3] bg-white/95 px-2 pb-safe backdrop-blur-md lg:hidden shadow-lg"
+        className="fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-surface dark:bg-[#0A0A0C] px-2 pb-safe lg:hidden"
         aria-label="Mobile bottom navigation"
       >
         <div className="flex h-14 items-center justify-around">
@@ -384,21 +409,21 @@ function AppShellContent({ children }: { children: ReactNode }) {
               <Link
                 key={href}
                 href={href}
-                className={`relative flex flex-1 flex-col items-center justify-center py-1 transition-colors active:scale-95 ${
-                  active ? "text-[#174E36]" : "text-[#525252] hover:text-[#1C1C1C]"
+                className={`relative flex min-h-[44px] flex-1 flex-col items-center justify-center py-1 transition-transform duration-100 active:scale-[0.96] ${
+                  active ? "text-brand" : "text-ink-muted hover:text-ink"
                 }`}
               >
                 {active && (
-                  <span className="absolute -top-1.5 h-1 w-6 rounded-full bg-[#43B512]" />
+                  <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-brand" />
                 )}
                 <Icon
-                  className={`h-5 w-5 stroke-[1.8] ${
-                    active ? "text-[#174E36]" : "text-[#525252]"
+                  className={`h-5 w-5 stroke-[1.9] ${
+                    active ? "text-brand" : "text-ink-muted"
                   }`}
                 />
                 <span
-                  className={`mt-0.5 text-xs tracking-tight ${
-                    active ? "font-bold text-[#174E36]" : "font-medium text-[#525252]"
+                  className={`mt-0.5 text-[11px] leading-none tracking-tight ${
+                    active ? "font-bold text-brand" : "font-medium text-ink-muted"
                   }`}
                 >
                   {label}
@@ -414,7 +439,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
       {/* ========================================================= */}
       {logoutDialogOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           role="presentation"
           onMouseDown={() => setLogoutDialogOpen(false)}
         >
@@ -423,21 +448,21 @@ function AppShellContent({ children }: { children: ReactNode }) {
             aria-modal="true"
             aria-labelledby="logout-title"
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-[#E5E7E3] bg-white p-6 shadow-xl space-y-4"
+            className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-md space-y-4 animate-rise"
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-[#DC2626]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-error/10 text-error">
               <LogOut className="h-5 w-5 stroke-[1.8]" />
             </div>
 
             <div className="space-y-1.5">
               <h2
                 id="logout-title"
-                className="font-heading text-lg font-bold tracking-tight text-[#1C1C1C]"
+                className="font-heading text-lg font-bold tracking-tight text-ink"
               >
                 Sign out of Turfzy?
               </h2>
 
-              <p className="text-sm text-[#525252] font-normal leading-relaxed">
+              <p className="text-sm text-ink-muted font-normal leading-relaxed">
                 You will need to verify your phone number to book slots or manage upcoming matches.
               </p>
             </div>
@@ -446,14 +471,14 @@ function AppShellContent({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setLogoutDialogOpen(false)}
-                className="h-10 rounded-xl border border-[#E5E7E3] px-4 text-sm font-semibold text-[#1C1C1C] transition hover:bg-[#F7F8F6] active:scale-[0.98]"
+                className="min-h-[44px] rounded-xl border border-line px-4 text-sm font-semibold text-ink transition-transform duration-100 hover:bg-canvas active:scale-[0.98]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmLogout}
-                className="h-10 rounded-xl bg-[#DC2626] px-4 text-sm font-semibold text-white transition hover:bg-red-700 active:scale-[0.98] shadow-2xs"
+                className="min-h-[44px] rounded-xl bg-error px-4 text-sm font-semibold text-white transition-transform duration-100 hover:bg-error/90 active:scale-[0.98]"
               >
                 Sign out
               </button>

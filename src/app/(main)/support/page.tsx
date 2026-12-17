@@ -6,10 +6,7 @@ import {
   HelpCircle,
   Mail,
   Calendar,
-  MessageSquare,
-  ShieldAlert,
   ChevronDown,
-  ArrowRight,
   Copy,
   Check,
 } from "lucide-react";
@@ -46,43 +43,40 @@ export default function SupportPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="border-b border-zinc-200/80 pb-6">
-        <p className="text-[11px] font-black uppercase tracking-widest text-[#10271D]">
-          HELP & ASSISTANCE
-        </p>
-        <h1 className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-zinc-900">
-          How can we help you?
+      <div className="pb-2">
+        <h1 className="font-heading text-2xl sm:text-3xl font-extrabold tracking-tight text-ink">
+          Support
         </h1>
-        <p className="mt-1 text-xs text-zinc-500 font-medium">
-          Get fast resolution for bookings, payments, and ground rules.
+        <p className="mt-1 text-xs sm:text-sm text-ink-muted">
+          Quick help for bookings, payments, and venues.
         </p>
       </div>
 
       {/* Quick Action Support Cards */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
         {/* Email Support Card */}
-        <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-xs">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-100 text-[#10271D]">
-            <Mail className="h-5 w-5" />
+        <div className="rounded-2xl border border-line bg-surface p-5">
+          <div className="flex items-center gap-2.5">
+            <Mail className="h-5 w-5 text-brand" strokeWidth={1.75} />
+            <h2 className="font-heading text-base font-bold text-ink">Email Support</h2>
           </div>
-          <h2 className="mt-4 text-base font-black text-zinc-900">Direct Email Support</h2>
-          <p className="mt-1 text-xs text-zinc-500 font-medium leading-relaxed">
-            Our customer experience team typically responds within 2 hours during match hours.
+          <p className="mt-1.5 text-xs text-ink-muted leading-relaxed">
+            Typical response under 2 hours during match hours.
           </p>
 
-          <div className="mt-4 flex items-center justify-between rounded-xl bg-zinc-50 border border-zinc-200/70 px-3.5 py-2.5">
-            <span className="text-xs font-mono font-bold text-zinc-800">support@turfsy.app</span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-2 px-3.5 py-2.5">
+            <span className="text-xs font-data font-bold text-ink">support@turfsy.app</span>
             <div className="flex items-center gap-2">
               <button
                 onClick={copyEmail}
-                className="flex items-center gap-1 text-[11px] font-bold text-zinc-500 hover:text-zinc-900 transition"
+                className="flex min-h-[38px] items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-ink-muted hover:bg-surface hover:text-ink transition"
               >
-                {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? <Check className="h-3.5 w-3.5 text-brand" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copied ? "Copied" : "Copy"}</span>
               </button>
               <a
                 href="mailto:support@turfsy.app"
-                className="rounded-lg bg-[#10271D] px-2.5 py-1 text-[11px] font-black text-[#C7F36B] hover:bg-[#193B2A] transition"
+                className="inline-flex min-h-[38px] items-center rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-[#000000] hover:bg-brand-hover transition"
               >
                 Open Mail
               </a>
@@ -91,59 +85,53 @@ export default function SupportPage() {
         </div>
 
         {/* Booking Reference Card */}
-        <div className="rounded-3xl border border-zinc-200/90 bg-white p-6 shadow-xs flex flex-col justify-between">
+        <div className="rounded-2xl border border-line bg-surface p-5 flex flex-col justify-between">
           <div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-100 text-[#10271D]">
-              <Calendar className="h-5 w-5" />
+            <div className="flex items-center gap-2.5">
+              <Calendar className="h-5 w-5 text-brand" strokeWidth={1.75} />
+              <h2 className="font-heading text-base font-bold text-ink">Booking Help</h2>
             </div>
-            <h2 className="mt-4 text-base font-black text-zinc-900">Booking Specific Inquiries</h2>
-            <p className="mt-1 text-xs text-zinc-500 font-medium leading-relaxed">
-              For changes, cancellations, invoices, or payment disputes, open the relevant booking pass first to quote the reference ID.
+            <p className="mt-1.5 text-xs text-ink-muted leading-relaxed">
+              Open your booking pass for cancellations, invoices, or payment help.
             </p>
           </div>
 
           <Link
             href="/bookings"
-            className="mt-4 inline-flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-2.5 text-xs font-bold text-zinc-800 hover:bg-zinc-100 transition"
+            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-line bg-surface-2 px-4 py-2 text-xs sm:text-sm font-semibold text-ink hover:bg-line/40 transition"
           >
-            <span>Go to My Bookings</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            Go to Bookings
           </Link>
         </div>
       </div>
 
       {/* Frequently Asked Questions */}
-      <section className="mt-8 rounded-3xl border border-zinc-200/90 bg-white p-6 sm:p-7 shadow-xs">
-        <div className="flex items-center gap-2.5 mb-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-100 text-[#10271D]">
-            <HelpCircle className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-black text-zinc-900">Frequently Asked Questions</h2>
-            <p className="text-xs text-zinc-500 font-medium">Quick answers to common questions</p>
-          </div>
+      <section className="mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-6">
+        <div className="flex items-center gap-2.5 mb-3">
+          <HelpCircle className="h-5 w-5 text-brand" strokeWidth={1.75} />
+          <h2 className="font-heading text-base font-bold text-ink">FAQs</h2>
         </div>
 
-        <div className="divide-y divide-zinc-100">
+        <div className="divide-y divide-line/70">
           {faqs.map((faq, idx) => {
             const isOpen = openFaq === idx;
             return (
-              <div key={idx} className="py-4">
+              <div key={idx} className="py-3">
                 <button
                   onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="flex w-full items-center justify-between gap-4 text-left transition"
+                  className="flex min-h-[44px] w-full items-center justify-between gap-4 py-1 text-left transition"
                 >
-                  <span className="text-xs sm:text-sm font-black text-zinc-900">
+                  <span className="text-xs sm:text-sm font-bold text-ink">
                     {faq.q}
                   </span>
                   <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform ${
-                      isOpen ? "rotate-180 text-zinc-900" : ""
+                    className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${
+                      isOpen ? "rotate-180 text-ink" : ""
                     }`}
                   />
                 </button>
                 {isOpen && (
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-600 font-medium pr-6 animate-in fade-in">
+                  <p className="mt-1.5 pb-2 text-xs sm:text-sm leading-relaxed text-ink-muted pr-6 animate-rise">
                     {faq.a}
                   </p>
                 )}

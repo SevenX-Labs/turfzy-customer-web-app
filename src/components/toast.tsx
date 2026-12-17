@@ -32,7 +32,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     (message: string, type: ToastType = "info", description?: string, duration = 5000) => {
       const id = Math.random().toString(36).substring(2, 9);
       const newToast: Toast = { id, message, description, type, duration };
-      
+
       setToasts((prev) => [...prev, newToast]);
 
       if (duration > 0) {
@@ -62,56 +62,58 @@ export function useToast() {
 
 function ToastContainer({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: string) => void }) {
   return (
-    <div className="fixed bottom-5 right-5 z-[9999] flex w-full max-w-sm flex-col gap-3 px-4 sm:px-0">
+    <div className="pointer-events-none fixed bottom-20 left-4 right-4 z-[9999] flex flex-col gap-3 sm:left-auto sm:right-5 sm:w-full sm:max-w-sm lg:bottom-5">
       {toasts.map((t) => {
-        let bgColor = "bg-white border-zinc-200 text-zinc-900";
+        let bgColor = "bg-surface border-line text-ink";
         let Icon = Info;
-        let iconColor = "text-zinc-500";
+        let iconColor = "text-info bg-info/10";
 
         if (t.type === "success") {
-          bgColor = "bg-emerald-50 border-emerald-200 text-emerald-950";
+          bgColor = "bg-surface border-brand/30 text-ink";
           Icon = CheckCircle;
-          iconColor = "text-emerald-500";
+          iconColor = "text-brand-deep bg-brand-soft";
         } else if (t.type === "error") {
-          bgColor = "bg-rose-50 border-rose-200 text-rose-950";
+          bgColor = "bg-surface border-error/30 text-ink";
           Icon = AlertCircle;
-          iconColor = "text-rose-500";
+          iconColor = "text-error bg-error/10";
         } else if (t.type === "warning") {
-          bgColor = "bg-amber-50 border-amber-200 text-amber-950";
+          bgColor = "bg-surface border-warning/35 text-ink";
           Icon = AlertCircle;
-          iconColor = "text-amber-500";
+          iconColor = "text-warning bg-warning/10";
         } else if (t.type === "gamification_success") {
-          bgColor = "bg-lime-50 border-lime-300 text-zinc-950 shadow-lime-100/50";
+          bgColor = "bg-brand-soft border-brand/30 text-ink";
           Icon = Trophy;
-          iconColor = "text-lime-600";
+          iconColor = "text-brand-deep bg-surface";
         } else if (t.type === "gamification_decay") {
-          bgColor = "bg-orange-50 border-orange-200 text-orange-950 shadow-orange-100/50";
+          bgColor = "bg-surface border-warning/40 text-ink";
           Icon = Flame;
-          iconColor = "text-orange-500";
+          iconColor = "text-warning bg-warning/10";
         } else if (t.type === "gamification_penalty") {
-          bgColor = "bg-red-50 border-red-200 text-red-950 shadow-red-100/50";
+          bgColor = "bg-surface border-error/35 text-ink";
           Icon = Coins;
-          iconColor = "text-red-500";
+          iconColor = "text-error bg-error/10";
         }
 
         return (
           <div
             key={t.id}
-            className={`flex w-full items-start gap-3.5 rounded-2xl border p-4 shadow-xl transition-all duration-300 animate-in slide-in-from-bottom-5 fade-in ${bgColor}`}
+            className={`pointer-events-auto flex w-full items-start gap-3 rounded-2xl border p-4 shadow-sm transition-transform duration-150 animate-rise ${bgColor}`}
             role="alert"
           >
-            <div className={`mt-0.5 rounded-full p-1 ${iconColor} bg-white/60 flex-shrink-0`}>
-              <Icon className="h-5 w-5" />
+            <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${iconColor}`}>
+              <Icon className="h-4 w-4" />
             </div>
-            <div className="flex-1">
-              <p className="text-sm font-bold leading-5">{t.message}</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold leading-5 text-ink">{t.message}</p>
               {t.description && (
-                <p className="mt-1 text-xs opacity-80 leading-relaxed">{t.description}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{t.description}</p>
               )}
             </div>
             <button
+              type="button"
               onClick={() => dismiss(t.id)}
-              className="mt-0.5 text-zinc-400 hover:text-zinc-600 transition p-0.5 rounded-lg hover:bg-black/5"
+              aria-label="Dismiss notification"
+              className="-mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-muted transition hover:bg-canvas hover:text-ink"
             >
               <X className="h-4 w-4" />
             </button>

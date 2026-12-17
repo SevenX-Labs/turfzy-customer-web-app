@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Inter } from "next/font/google";
+import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -25,19 +26,42 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#174E36",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F5F6F7" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
 };
 
+const themeInitScript = `
+(function() {
+  try {
+    var t = localStorage.getItem('turfzy-theme');
+    var isDark = t === 'dark' || ((!t || t === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`h-full ${plusJakarta.variable} ${inter.variable}`}>
-      <body className="min-h-full font-sans bg-[#F7F8F6] text-[#1C1C1C] antialiased selection:bg-[#EAF7E3] selection:text-[#174E36]">
-        {children}
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`h-full ${plusJakarta.variable} ${inter.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full font-sans bg-canvas text-ink antialiased selection:bg-brand-soft selection:text-brand-deep">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );
 }
-
