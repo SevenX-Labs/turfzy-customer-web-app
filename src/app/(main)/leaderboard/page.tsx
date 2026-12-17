@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { gamificationService } from "@/services";
-import { Spinner } from "@/components/ui";
+import { gamificationService, profileService } from "@/services";
+import { PROFILE_UPDATED_EVENT } from "@/services/profile.service";
+import type { UserProfile } from "@/types/domain";
+import { PlayerAvatar, resolveAvatarUrl, Spinner, type AvatarCandidate } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import {
   Trophy,
@@ -15,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 
-interface LeaderboardUser {
+interface LeaderboardUser extends AvatarCandidate {
   name: string;
   username?: string;
   points: number;
@@ -58,6 +60,7 @@ function formatMetric(user: LeaderboardUser, sortBy: SortTab) {
 export default function LeaderboardPage() {
   const { toast } = useToast();
   const [stats, setStats] = useState<GamificationStats | null>(null);
+  const [myProfile, setMyProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState<SortTab>("points");
   const [leaderboardList, setLeaderboardList] = useState<LeaderboardUser[]>([]);
@@ -117,6 +120,22 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     void fetchOverallStats();
+    profileService
+      .get(Date.now())
+      .then((r) => {
+        if (r?.data) setMyProfile(r.data);
+      })
+      .catch(() => {});
+
+    const handleProfileUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<UserProfile>>).detail;
+      if (!detail) return;
+      setMyProfile((prev) => (prev ? { ...prev, ...detail } : (detail as UserProfile)));
+    };
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    return () => {
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    };
   }, [fetchOverallStats]);
 
   useEffect(() => {
@@ -252,8 +271,15 @@ export default function LeaderboardPage() {
             >
               {podiumSlots.map(({ player, rank, center }) => {
                 if (!player) return null;
-                const initial = (player.name || "P").trim().slice(0, 1).toUpperCase();
-                const isMe = player.name === "You" || player.isCurrentUser;
+                const isMe =
+                  player.name === "You" ||
+                  player.isCurrentUser ||
+                  (stats?.leaderboard?.currentUser?.rank !== undefined &&
+                    rank === stats.leaderboard.currentUser.rank) ||
+                  (Boolean(myProfile?.username) && player.username === myProfile?.username) ||
+                  (Boolean(myProfile?.name) && player.name === myProfile?.name);
+                const playerAvatar =
+                  resolveAvatarUrl(player) ?? (isMe ? resolveAvatarUrl(myProfile) : null);
 
                 return (
                   <div
@@ -274,18 +300,15 @@ export default function LeaderboardPage() {
                       #{rank}
                     </span>
 
-                    <div
-                      className={`flex items-center justify-center rounded-full font-heading font-extrabold ${
-                        center
-                          ? "h-13 w-13 text-lg bg-brand text-[#000000]"
-                          : "h-11 w-11 text-sm bg-surface-2 text-ink"
-                      }`}
-                    >
-                      {initial}
-                    </div>
+                    <PlayerAvatar
+                      src={playerAvatar}
+                      name={player.name}
+                      size={center ? "xl" : "lg"}
+                      highlight={rank === 1}
+                    />
 
                     <p className="mt-2 w-full truncate font-heading text-xs sm:text-sm font-bold text-ink">
-                      {isMe ? `${player.name}` : player.name}
+                      {player.name}
                     </p>
                     <p
                       className={`mt-0.5 text-xs font-bold tabular-nums font-data ${
@@ -304,8 +327,15 @@ export default function LeaderboardPage() {
               <div className="overflow-hidden rounded-2xl border border-line bg-surface divide-y divide-line">
                 {restPlayers.map((user, idx) => {
                   const rank = idx + 4;
-                  const initial = (user.name || "P").trim().slice(0, 1).toUpperCase();
-                  const isMe = user.name === "You" || user.isCurrentUser;
+                  const isMe =
+                    user.name === "You" ||
+                    user.isCurrentUser ||
+                    (stats?.leaderboard?.currentUser?.rank !== undefined &&
+                      rank === stats.leaderboard.currentUser.rank) ||
+                    (Boolean(myProfile?.username) && user.username === myProfile?.username) ||
+                    (Boolean(myProfile?.name) && user.name === myProfile?.name);
+                  const userAvatar =
+                    resolveAvatarUrl(user) ?? (isMe ? resolveAvatarUrl(myProfile) : null);
                   return (
                     <div
                       key={`${rank}-${user.name}`}
@@ -317,15 +347,12 @@ export default function LeaderboardPage() {
                         <span className="w-6 text-center text-xs font-bold text-ink-muted tabular-nums font-data shrink-0">
                           {rank}
                         </span>
-                        <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                            isMe
-                              ? "bg-brand text-[#000000]"
-                              : "bg-surface-2 text-ink-muted"
-                          }`}
-                        >
-                          {initial}
-                        </div>
+                        <PlayerAvatar
+                          src={userAvatar}
+                          name={user.name}
+                          size="md"
+                          highlight={isMe}
+                        />
                         <div className="min-w-0">
                           <p
                             className={`truncate text-sm font-semibold ${
@@ -400,7 +427,7 @@ export default function LeaderboardPage() {
         <button
           type="button"
           onClick={() => setShowRulesModal(true)}
-          className="flex min-h-[50px] w-full items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3 text-left transition-colors hover:bg-surface-2/60"
+          className="flex min-h-[50px] w-full items-center justify-between rounded-2xl border border-line bg-surface px-4 py-3.5 text-left transition-colors hover:bg-surface-2/60 active:scale-[0.99]"
         >
           <div className="flex items-center gap-2.5">
             <Info className="h-4 w-4 text-brand shrink-0" strokeWidth={1.75} />
@@ -464,8 +491,9 @@ export default function LeaderboardPage() {
             onClick={(e) => e.stopPropagation()}
             className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-surface p-5 border-t sm:border border-line animate-rise pb-safe"
           >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line sm:hidden" />
             <div className="flex items-center justify-between pb-3 border-b border-line">
-              <h2 className="font-heading text-base font-bold text-ink">How Points Work</h2>
+              <h2 className="font-heading text-base font-bold text-ink">How points work</h2>
               <button
                 type="button"
                 onClick={() => setShowRulesModal(false)}
@@ -476,31 +504,51 @@ export default function LeaderboardPage() {
               </button>
             </div>
 
-            <div className="mt-4 divide-y divide-line text-xs sm:text-sm">
-              <div className="py-2.5 flex items-center justify-between">
-                <span className="text-ink font-medium">Completed match</span>
-                <span className="font-bold text-brand tabular-nums">+10 pts · +1d streak</span>
+            <div className="mt-2 divide-y divide-line">
+              <div className="flex min-h-[48px] items-center justify-between gap-3 py-2.5">
+                <span className="text-sm font-semibold text-ink">Completed match</span>
+                <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand tabular-nums font-data">
+                  +10 pts
+                </span>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <span className="text-ink font-medium">5-day grace window</span>
-                <span className="font-semibold text-ink-muted">Keeps streak</span>
+              <div className="flex min-h-[48px] items-center justify-between gap-3 py-2.5">
+                <span className="text-sm font-semibold text-ink">Active streak</span>
+                <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-bold text-brand tabular-nums font-data">
+                  +1 day
+                </span>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <span className="text-ink font-medium">Booking cancellation</span>
-                <span className="font-bold text-error tabular-nums">-2 pts</span>
+              <div className="flex min-h-[48px] items-center justify-between gap-3 py-2.5">
+                <span className="text-sm font-semibold text-ink">5-day grace window</span>
+                <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink-muted tabular-nums font-data">
+                  Keeps streak
+                </span>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <span className="text-ink font-medium">No show</span>
-                <span className="font-bold text-error tabular-nums">-5 pts</span>
+              <div className="flex min-h-[48px] items-center justify-between gap-3 py-2.5">
+                <span className="text-sm font-semibold text-ink">Inactivity decay (5d+)</span>
+                <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink-muted tabular-nums font-data">
+                  -1d streak
+                </span>
+              </div>
+              <div className="flex min-h-[48px] items-center justify-between gap-3 py-2.5">
+                <span className="text-sm font-semibold text-ink">Booking cancelled</span>
+                <span className="rounded-full bg-error/10 px-2.5 py-1 text-xs font-bold text-error tabular-nums font-data">
+                  -2 pts
+                </span>
+              </div>
+              <div className="flex min-h-[48px] items-center justify-between gap-3 py-2.5">
+                <span className="text-sm font-semibold text-ink">No show</span>
+                <span className="rounded-full bg-error/10 px-2.5 py-1 text-xs font-bold text-error tabular-nums font-data">
+                  -5 pts
+                </span>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => setShowRulesModal(false)}
-              className="mt-5 h-11 w-full rounded-xl bg-brand text-sm font-semibold text-[#000000] hover:bg-brand-hover"
+              className="mt-4 h-11 w-full rounded-xl bg-brand text-sm font-semibold text-[#000000] hover:bg-brand-hover"
             >
-              Close
+              Done
             </button>
           </div>
         </div>

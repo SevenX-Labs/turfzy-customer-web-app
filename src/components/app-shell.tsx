@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { authService, profileService, notificationService } from "@/services";
+import { PROFILE_UPDATED_EVENT, emitProfileUpdated } from "@/services/profile.service";
 import { clearToken, getToken, UNAUTHORIZED_EVENT } from "@/lib/api";
 import type { UserProfile } from "@/types/domain";
-import { Brand } from "@/components/ui";
+import { Brand, PlayerAvatar, resolveAvatarUrl } from "@/components/ui";
 import { ToastProvider, useToast } from "@/components/toast";
 import {
   Home,
@@ -43,7 +44,7 @@ const mobileBottomNav = [
   { label: "Explore", href: "/turfs", icon: Compass },
   { label: "Bookings", href: "/bookings", icon: CalendarCheck },
   { label: "Ranks", href: "/leaderboard", icon: Trophy },
-  { label: "Profile", href: "/profile", icon: User },
+  { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -74,7 +75,14 @@ function AppShellContent({ children }: { children: ReactNode }) {
       router.replace("/login");
     };
 
+    const handleProfileUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<UserProfile>>).detail;
+      if (!detail || cancelled) return;
+      setProfile((prev) => (prev ? { ...prev, ...detail } : (detail as UserProfile)));
+    };
+
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
 
     // Wait for client hydration before inspecting persisted token
     const token = getToken();
@@ -84,33 +92,63 @@ function AppShellContent({ children }: { children: ReactNode }) {
       return () => {
         cancelled = true;
         window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+        window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
       };
     }
 
     setReady(true);
 
-    // Fetch user profile (fallback cleanly to /auth/get-me on non-401 errors)
-    profileService
-      .get()
-      .then((response) => {
-        if (!cancelled && response?.data) setProfile(response.data);
-      })
-      .catch((err: unknown) => {
-        const status = (err as { status?: number })?.status;
-        if (status === 401 || cancelled || authLostRef.current) return;
-        authService
-          .getMe()
-          .then((r) => {
-            if (!cancelled && r.data?.profile) setProfile(r.data.profile);
-          })
-          .catch(() => {
-            // Keep session on transient network/5xx errors; 401 triggers UNAUTHORIZED_EVENT once
-          });
-      });
+    let lastFetchAt = 0;
+    const fetchFreshProfile = (force = false) => {
+      if (cancelled || authLostRef.current || !getToken()) return;
+      const now = Date.now();
+      if (!force && now - lastFetchAt < 3000) return;
+      lastFetchAt = now;
+      const bustSeed = now;
+
+      profileService
+        .get(bustSeed)
+        .then((response) => {
+          if (!cancelled && response?.data) {
+            setProfile(response.data);
+            if (!force) emitProfileUpdated(response.data);
+          }
+        })
+        .catch((err: unknown) => {
+          const status = (err as { status?: number })?.status;
+          if (status === 401 || cancelled || authLostRef.current) return;
+          authService
+            .getMe(bustSeed)
+            .then((r) => {
+              if (!cancelled && r.data?.profile) {
+                setProfile(r.data.profile);
+                if (!force) emitProfileUpdated(r.data.profile);
+              }
+            })
+            .catch(() => {
+              // Keep session on transient network/5xx errors; 401 triggers UNAUTHORIZED_EVENT once
+            });
+        });
+    };
+
+    fetchFreshProfile(true);
+
+    const onWindowFocus = () => fetchFreshProfile(false);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchFreshProfile(false);
+      }
+    };
+
+    window.addEventListener("focus", onWindowFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       cancelled = true;
       window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+      window.removeEventListener("focus", onWindowFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [router]);
 
@@ -177,8 +215,6 @@ function AppShellContent({ children }: { children: ReactNode }) {
     setLogoutDialogOpen(false);
     await logout();
   };
-
-  const initials = profile?.name?.trim().slice(0, 1).toUpperCase() || "T";
 
   if (!ready) {
     return (
@@ -306,17 +342,12 @@ function AppShellContent({ children }: { children: ReactNode }) {
               href="/profile"
               className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-brand-soft/50"
             >
-              {profile?.avatarUrl ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt=""
-                  className="h-9 w-9 rounded-full object-cover ring-1 ring-line"
-                />
-              ) : (
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand font-heading text-xs font-bold text-[#000000]">
-                  {initials}
-                </div>
-              )}
+              <PlayerAvatar
+                src={resolveAvatarUrl(profile)}
+                name={profile?.name || "Turfzy"}
+                size="md"
+                highlight={!resolveAvatarUrl(profile)}
+              />
               <div className="min-w-0 flex-1">
                 <span className="block truncate font-heading text-sm font-bold text-ink group-hover:text-brand-deep">
                   {profile?.name || "Player Account"}
@@ -378,15 +409,16 @@ function AppShellContent({ children }: { children: ReactNode }) {
             </Link>
 
             <Link
-              href="/settings"
-              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-100 active:scale-[0.95] lg:hidden ${
-                isCurrentActive("/settings")
-                  ? "bg-brand-soft text-brand"
-                  : "text-ink-muted hover:bg-surface-2 hover:text-ink"
-              }`}
-              aria-label="Settings"
+              href="/profile"
+              className="flex h-11 w-11 items-center justify-center rounded-full transition-transform duration-100 active:scale-[0.95] lg:hidden"
+              aria-label="Profile"
             >
-              <Settings className="h-5 w-5 stroke-[1.8]" />
+              <PlayerAvatar
+                src={resolveAvatarUrl(profile)}
+                name={profile?.name || "Turfzy"}
+                size="md"
+                highlight={isCurrentActive("/profile") || !resolveAvatarUrl(profile)}
+              />
             </Link>
           </div>
         </header>

@@ -8,9 +8,10 @@ import {
   gamificationService,
   turfService,
 } from "@/services";
+import { PROFILE_UPDATED_EVENT } from "@/services/profile.service";
 import { getToken } from "@/lib/api";
 import type { Turf, UserProfile } from "@/types/domain";
-import { Button, Field, Spinner } from "@/components/ui";
+import { Button, Field, PlayerAvatar, resolveAvatarUrl, Spinner } from "@/components/ui";
 import {
   Calendar,
   Settings,
@@ -118,7 +119,7 @@ export default function ProfilePage() {
       .catch(() => {});
 
     try {
-      const res = await profileService.get();
+      const res = await profileService.get(Date.now());
       if (res && res.data) {
         populateProfile(res.data);
         setState("READY");
@@ -132,7 +133,7 @@ export default function ProfilePage() {
     }
 
     try {
-      const meRes = await authService.getMe();
+      const meRes = await authService.getMe(Date.now());
       const meData = meRes?.data;
       if (meData?.phone) setPhone(meData.phone);
 
@@ -155,6 +156,16 @@ export default function ProfilePage() {
 
   useEffect(() => {
     void loadProfile();
+    const handleProfileUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<UserProfile>>).detail;
+      if (!detail) return;
+      setProfile((prev) => (prev ? { ...prev, ...detail } : (detail as UserProfile)));
+    };
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    return () => {
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const openSavedTurfs = async () => {
@@ -257,7 +268,6 @@ export default function ProfilePage() {
     );
   }
 
-  const initials = profile?.name ? profile.name.trim().slice(0, 1).toUpperCase() : "P";
   const displayCity = profile?.city || profile?.currentCity;
   const sportLabel =
     profile?.preferredSport === "CRICKET"
@@ -310,17 +320,13 @@ export default function ProfilePage() {
               aria-label="Edit avatar and profile"
               className="relative shrink-0 group active:scale-95 transition-transform"
             >
-              {profile?.avatarUrl ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.name}
-                  className="h-18 w-18 sm:h-20 sm:w-20 rounded-full object-cover ring-2 ring-line"
-                />
-              ) : (
-                <div className="flex h-18 w-18 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-brand font-heading text-2xl font-extrabold text-[#000000]">
-                  {initials}
-                </div>
-              )}
+              <PlayerAvatar
+                src={resolveAvatarUrl(profile)}
+                name={profile?.name}
+                size="xl"
+                highlight={!resolveAvatarUrl(profile)}
+                className="h-18 w-18 sm:h-20 sm:w-20 text-2xl"
+              />
               <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-[#000000] ring-2 ring-surface">
                 <Camera className="h-3.5 w-3.5" strokeWidth={2} />
               </span>

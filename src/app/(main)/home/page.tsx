@@ -10,9 +10,10 @@ import {
   profileService,
   gamificationService,
 } from "@/services";
+import { PROFILE_UPDATED_EVENT } from "@/services/profile.service";
 import type { Turf, Booking, UserProfile } from "@/types/domain";
 import { TurfCard } from "@/components/turf-card";
-import { StatusBadge } from "@/components/ui";
+import { PlayerAvatar, resolveAvatarUrl, StatusBadge, type AvatarCandidate } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import {
   Search,
@@ -26,7 +27,7 @@ import {
   Compass,
 } from "lucide-react";
 
-type TopPlayer = {
+type TopPlayer = AvatarCandidate & {
   name: string;
   username?: string;
   points: number;
@@ -89,7 +90,7 @@ export default function HomePage() {
       homeService.get(),
       turfService.list(1, 24).then(normalizeTurfs),
       bookingService.list().then(normalizeBookings),
-      profileService.get().then((res) => res.data),
+      profileService.get(Date.now()).then((res) => res.data),
       gamificationService.overall(),
     ]).then(([homeRes, listRes, bookingsRes, profileRes, gamificationRes]) => {
       if (!isMounted) return;
@@ -172,8 +173,17 @@ export default function HomePage() {
       setLoading(false);
     });
 
+    const handleProfileUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<UserProfile>>).detail;
+      if (!detail || !isMounted) return;
+      setProfile((prev) => (prev ? { ...prev, ...detail } : (detail as UserProfile)));
+    };
+
+    window.addEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
+
     return () => {
       isMounted = false;
+      window.removeEventListener(PROFILE_UPDATED_EVENT, handleProfileUpdated);
     };
   }, []);
 
@@ -545,7 +555,15 @@ export default function HomePage() {
             <>
               {topPlayers.map((player, idx) => {
                 const rank = idx + 1;
-                const initial = (player.name || "P").trim().slice(0, 1).toUpperCase();
+                const isMe =
+                  player.isCurrentUser ||
+                  player.name === "You" ||
+                  (myRank?.rank !== undefined && rank === myRank.rank) ||
+                  (Boolean(profile?.username) && player.username === profile?.username) ||
+                  (Boolean(profile?.name) && player.name === profile?.name);
+                const playerAvatar =
+                  resolveAvatarUrl(player) ?? (isMe ? resolveAvatarUrl(profile) : null);
+
                 return (
                   <div
                     key={`${player.name}-${idx}`}
@@ -559,15 +577,12 @@ export default function HomePage() {
                       >
                         {rank}
                       </span>
-                      <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-heading text-xs font-extrabold ${
-                          rank === 1
-                            ? "bg-brand text-[#000000]"
-                            : "bg-surface-2 text-ink"
-                        }`}
-                      >
-                        {initial}
-                      </div>
+                      <PlayerAvatar
+                        src={playerAvatar}
+                        name={player.name}
+                        size="md"
+                        highlight={rank === 1}
+                      />
                       <div className="min-w-0">
                         <p className="truncate font-heading text-sm font-semibold text-ink">
                           {player.name}

@@ -1,6 +1,7 @@
 import { api, request } from "@/lib/api";
 import type { ApiEnvelope } from "@/types/api";
 import type { UserProfile } from "@/types/domain";
+import { normalizeProfileAvatar } from "@/services/profile.service";
 
 type OtpResponse = { success: boolean; message: string; expiresIn?: number };
 type VerifyOtpResponse = OtpResponse & {
@@ -22,8 +23,8 @@ export const authService = {
     request<{ accessToken: string; refreshToken?: string }>("/api/v3/auth/refresh", "POST", {
       refreshToken,
     }),
-  getMe: () =>
-    api<
+  getMe: async (bustSeed?: string | number) => {
+    const res = await api<
       ApiEnvelope<{
         id: string;
         phone: string;
@@ -31,7 +32,18 @@ export const authService = {
         profile?: UserProfile;
         payment?: unknown;
       }>
-    >("/api/v3/auth/get-me"),
+    >("/api/v3/auth/get-me");
+    if (res?.data?.profile) {
+      return {
+        ...res,
+        data: {
+          ...res.data,
+          profile: normalizeProfileAvatar(res.data.profile, bustSeed),
+        },
+      };
+    }
+    return res;
+  },
   logout: () => api<{ success: boolean; message?: string }>("/api/v3/auth/logout"),
   deleteAccount: (sessionToken: string) =>
     request<{ success: boolean; message: string }>("/api/v3/auth/delete-account", "DELETE", {

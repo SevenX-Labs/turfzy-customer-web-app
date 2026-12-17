@@ -1,6 +1,6 @@
 "use client";
 
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { LucideIcon, Calendar } from "lucide-react";
 
 export function Brand({ className = "" }: { className?: string }) {
@@ -144,6 +144,83 @@ export function StatusBadge({
     >
       <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
       <span>{status}</span>
+    </span>
+  );
+}
+
+export type AvatarCandidate = {
+  avatarUrl?: string | null;
+  avatar?: string | null;
+  profilePicture?: string | null;
+  profileImage?: string | null;
+  user?: {
+    avatarUrl?: string | null;
+    avatar?: string | null;
+    profilePicture?: string | null;
+    profileImage?: string | null;
+  } | null;
+};
+
+export function resolveAvatarUrl(entity?: AvatarCandidate | null): string | null {
+  if (!entity) return null;
+  const raw =
+    entity.avatarUrl ||
+    entity.avatar ||
+    entity.profilePicture ||
+    entity.profileImage ||
+    entity.user?.avatarUrl ||
+    entity.user?.avatar ||
+    entity.user?.profilePicture ||
+    entity.user?.profileImage;
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
+export function PlayerAvatar({
+  src,
+  name,
+  size = "md",
+  highlight = false,
+  className = "",
+}: {
+  src?: string | null;
+  name?: string | null;
+  size?: "sm" | "md" | "lg" | "xl";
+  highlight?: boolean;
+  className?: string;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src && failedSrc !== src);
+  const initial = (name || "P").trim().slice(0, 1).toUpperCase();
+
+  const sizeMap = {
+    sm: "h-8 w-8 text-xs",
+    md: "h-9 w-9 text-xs",
+    lg: "h-11 w-11 text-sm",
+    xl: "h-13 w-13 text-lg",
+  };
+
+  if (showImage && src) {
+    return (
+      <img
+        src={src}
+        alt={name || "Player"}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(src)}
+        className={`shrink-0 rounded-full object-cover ${sizeMap[size]} ${
+          highlight ? "ring-2 ring-brand" : "ring-1 ring-line"
+        } ${className}`}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-full font-heading font-extrabold ${sizeMap[size]} ${
+        highlight ? "bg-brand text-[#000000]" : "bg-surface-2 text-ink"
+      } ${className}`}
+    >
+      {initial}
     </span>
   );
 }

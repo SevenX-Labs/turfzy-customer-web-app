@@ -3,9 +3,17 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { authService, profileService } from "@/services";
+import {
+  emitProfileUpdated,
+  extractAvatarUrl,
+  withAvatarCacheBust,
+} from "@/services/profile.service";
 import type { UserProfile } from "@/types/domain";
-import { Spinner } from "@/components/ui";
+import { PlayerAvatar, Spinner } from "@/components/ui";
 import { ArrowLeft, Camera, Check, Loader2, Trash2, AlertCircle } from "lucide-react";
+
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 export default function EditProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -28,7 +36,8 @@ export default function EditProfilePage() {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([profileService.get(), authService.getMe()])
+    const bustSeed = Date.now();
+    Promise.allSettled([profileService.get(bustSeed), authService.getMe(bustSeed)])
       .then(([profileRes, meRes]) => {
         if (!active) return;
         const p: Partial<UserProfile> | undefined =
@@ -68,37 +77,64 @@ export default function EditProfilePage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type.toLowerCase())) {
+      setError("Please select a JPG, PNG, or WEBP image.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    if (file.size > MAX_AVATAR_BYTES) {
+      setError("Image must be 5 MB or smaller.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    const previousAvatar = avatarUrl;
+    const localPreview = URL.createObjectURL(file);
+
     setUploadingAvatar(true);
     setError("");
     setSaved("");
-    const localPreview = URL.createObjectURL(file);
     setAvatarUrl(localPreview);
 
     try {
-      const res = (await profileService.uploadAvatar(file)) as {
-        avatarUrl?: string;
-        data?: { avatarUrl?: string };
-      };
-      const uploadedUrl = res?.avatarUrl ?? res?.data?.avatarUrl;
-      if (uploadedUrl) setAvatarUrl(uploadedUrl);
+      const uploadRes = await profileService.uploadAvatar(file);
+      let resolvedUrl = extractAvatarUrl(uploadRes);
+
+      // Fallback fetch if upload response omitted avatarUrl
+      if (!resolvedUrl) {
+        const refreshed = await profileService.get().catch(() => null);
+        resolvedUrl = refreshed?.data?.avatarUrl ?? null;
+      }
+
+      const finalUrl = resolvedUrl ? withAvatarCacheBust(resolvedUrl) : localPreview;
+      setAvatarUrl(finalUrl);
+      emitProfileUpdated({ avatarUrl: finalUrl });
       setSaved("Photo updated.");
     } catch (err: unknown) {
+      setAvatarUrl(previousAvatar);
       setError((err as { message?: string })?.message || "Failed to upload photo.");
     } finally {
+      if (localPreview.startsWith("blob:")) {
+        window.setTimeout(() => URL.revokeObjectURL(localPreview), 5000);
+      }
       setUploadingAvatar(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
   const handleRemoveAvatar = async () => {
+    const previousAvatar = avatarUrl;
     setUploadingAvatar(true);
     setError("");
     setSaved("");
     try {
       await profileService.deleteAvatar();
       setAvatarUrl(null);
+      emitProfileUpdated({ avatarUrl: null });
       setSaved("Photo removed.");
     } catch (err: unknown) {
+      setAvatarUrl(previousAvatar);
       setError((err as { message?: string })?.message || "Could not remove photo.");
     } finally {
       setUploadingAvatar(false);
@@ -111,7 +147,7 @@ export default function EditProfilePage() {
     setError("");
     setSaving(true);
     try {
-      await profileService.update({
+      const payload = {
         username: username.trim(),
         name: name.trim(),
         email: email.trim(),
@@ -119,6 +155,12 @@ export default function EditProfilePage() {
         state: stateName.trim() || undefined,
         pincode: pincode.trim() || undefined,
         preferredSport,
+      };
+      const res = await profileService.update(payload);
+      emitProfileUpdated({
+        ...(res?.data ?? {}),
+        ...payload,
+        ...(avatarUrl ? { avatarUrl } : {}),
       });
       setSaved("Changes saved.");
     } catch (err: unknown) {
@@ -135,8 +177,6 @@ export default function EditProfilePage() {
       </div>
     );
   }
-
-  const initials = name ? name.trim().slice(0, 1).toUpperCase() : "P";
 
   return (
     <div className="mx-auto max-w-2xl px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pb-24">
@@ -162,7 +202,10 @@ export default function EditProfilePage() {
       )}
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-error/25 bg-error/10 p-3.5 text-xs sm:text-sm font-semibold text-error">
+        <div
+          role="alert"
+          className="mb-4 flex items-center gap-2 rounded-2xl border border-error/25 bg-error/10 p-3.5 text-xs sm:text-sm font-semibold text-error"
+        >
           <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.75} />
           <span>{error}</span>
         </div>
@@ -177,23 +220,20 @@ export default function EditProfilePage() {
           className="relative shrink-0 group active:scale-95 transition-transform"
           aria-label="Upload profile photo"
         >
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={name || "Profile photo"}
-              className="h-18 w-18 rounded-full object-cover ring-2 ring-line"
-            />
-          ) : (
-            <div className="flex h-18 w-18 items-center justify-center rounded-full bg-brand font-heading text-2xl font-extrabold text-[#000000]">
-              {initials}
-            </div>
+          <PlayerAvatar
+            src={avatarUrl}
+            name={name || "Player"}
+            size="xl"
+            highlight={!avatarUrl}
+            className="h-18 w-18 text-2xl"
+          />
+          {uploadingAvatar && (
+            <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55">
+              <Loader2 className="h-5 w-5 animate-spin text-white" />
+            </span>
           )}
           <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-brand text-[#000000] ring-2 ring-surface">
-            {uploadingAvatar ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Camera className="h-3.5 w-3.5" strokeWidth={2} />
-            )}
+            <Camera className="h-3.5 w-3.5" strokeWidth={2} />
           </span>
         </button>
 
@@ -207,21 +247,22 @@ export default function EditProfilePage() {
 
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-ink truncate">{name || "Player Photo"}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <p className="text-xs text-ink-muted">JPG, PNG or WEBP up to 5 MB</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploadingAvatar}
-              className="min-h-[36px] rounded-full border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink hover:bg-line/40"
+              className="min-h-[36px] rounded-full border border-line bg-surface-2 px-3.5 text-xs font-semibold text-ink hover:bg-line/40 disabled:opacity-50"
             >
-              Change Photo
+              {uploadingAvatar ? "Uploading..." : "Change Photo"}
             </button>
             {avatarUrl && (
               <button
                 type="button"
                 onClick={handleRemoveAvatar}
                 disabled={uploadingAvatar}
-                className="inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-error hover:bg-error/10"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-error hover:bg-error/10 disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>Remove</span>

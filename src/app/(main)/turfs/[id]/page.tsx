@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { turfService } from "@/services";
 import type { Turf } from "@/types/domain";
 import { Button } from "@/components/ui";
@@ -58,6 +58,10 @@ export default function TurfPage() {
   });
   const [error, setError] = useState("");
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const pauseUntilRef = useRef<number>(0);
+  const dragStartXRef = useRef<number | null>(null);
+  const dragStartScrollRef = useRef<number>(0);
 
   useEffect(() => {
     void (async () => {
@@ -92,15 +96,35 @@ export default function TurfPage() {
   }
 
   const images = mediaList.length > 0 ? mediaList : ["/images/turf-fallback.jpg"];
+  const imagesCount = images.length;
 
-  // Auto-slide effect for images
+  const scrollToSlide = (idx: number, pauseAuto = true) => {
+    if (pauseAuto) {
+      pauseUntilRef.current = Date.now() + 5000;
+    }
+    setCurrentImageIndex(idx);
+    const el = carouselRef.current;
+    if (el) {
+      el.scrollTo({ left: idx * el.clientWidth, behavior: "smooth" });
+    }
+  };
+
+  // Auto-slide effect for images (pauses briefly after user swipe/tap)
   useEffect(() => {
-    if (!images || images.length <= 1) return;
-    const interval = setInterval(() => {
-      setCurrentImageIndex((prev) => (prev + 1) % images.length);
+    if (imagesCount <= 1) return;
+    const interval = window.setInterval(() => {
+      if (Date.now() < pauseUntilRef.current) return;
+      const el = carouselRef.current;
+      setCurrentImageIndex((prev) => {
+        const next = (prev + 1) % imagesCount;
+        if (el) {
+          el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+        }
+        return next;
+      });
     }, 3500);
-    return () => clearInterval(interval);
-  }, [images]);
+    return () => window.clearInterval(interval);
+  }, [imagesCount]);
 
   if (!turf && error) {
     return (
@@ -188,21 +212,63 @@ export default function TurfPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-4 pb-40 sm:px-6 sm:py-6 lg:px-9 lg:pb-12">
-      {/* 1. Media Section: Carousel */}
-      <div className="relative overflow-hidden rounded-2xl bg-[#141715] aspect-[16/10] sm:aspect-[16/9] max-h-[460px] w-full">
+      {/* 1. Media Section: Touch-Swipe & Scroll-Snap Carousel */}
+      <div className="relative overflow-hidden rounded-2xl bg-[#0E0E10] aspect-[16/10] sm:aspect-[16/9] max-h-[460px] w-full">
         {images.length > 0 ? (
-          <img
-            src={images[currentImageIndex]}
-            alt={`${turf.name} photo ${currentImageIndex + 1}`}
-            decoding="async"
-            sizes="(max-width: 1024px) 100vw, 1100px"
-            onError={(e) => {
-              if (!e.currentTarget.src.includes("/images/turf-fallback.jpg")) {
-                e.currentTarget.src = "/images/turf-fallback.jpg";
+          <div
+            ref={carouselRef}
+            onTouchStart={() => {
+              pauseUntilRef.current = Date.now() + 5000;
+            }}
+            onMouseDown={(e) => {
+              if (!carouselRef.current || images.length <= 1) return;
+              pauseUntilRef.current = Date.now() + 5000;
+              dragStartXRef.current = e.clientX;
+              dragStartScrollRef.current = carouselRef.current.scrollLeft;
+            }}
+            onMouseMove={(e) => {
+              if (dragStartXRef.current === null || !carouselRef.current) return;
+              const delta = dragStartXRef.current - e.clientX;
+              carouselRef.current.scrollLeft = dragStartScrollRef.current + delta;
+            }}
+            onMouseUp={() => {
+              dragStartXRef.current = null;
+            }}
+            onMouseLeave={() => {
+              dragStartXRef.current = null;
+            }}
+            onScroll={() => {
+              const el = carouselRef.current;
+              if (!el || el.clientWidth === 0) return;
+              const idx = Math.round(el.scrollLeft / el.clientWidth);
+              if (idx >= 0 && idx < images.length && idx !== currentImageIndex) {
+                setCurrentImageIndex(idx);
               }
             }}
-            className="h-full w-full object-cover"
-          />
+            className="scrollbar-none flex h-full w-full overflow-x-auto snap-x snap-mandatory cursor-grab active:cursor-grabbing"
+          >
+            {images.map((src, idx) => (
+              <div
+                key={`${src}-${idx}`}
+                className="relative h-full w-full shrink-0 snap-center snap-always select-none"
+              >
+                <img
+                  src={src}
+                  alt={`${turf.name} photo ${idx + 1}`}
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  draggable={false}
+                  sizes="(max-width: 1024px) 100vw, 1100px"
+                  onError={(e) => {
+                    if (!e.currentTarget.src.includes("/images/turf-fallback.jpg")) {
+                      e.currentTarget.src = "/images/turf-fallback.jpg";
+                    }
+                  }}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="flex h-full items-center justify-center bg-gradient-to-br from-ink to-brand-deep text-5xl">
             ⚽
@@ -212,7 +278,7 @@ export default function TurfPage() {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
 
         {/* Top Floating Badges */}
-        <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
+        <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between">
           <span className="rounded-full bg-[#141715]/90 px-3 py-1 text-xs font-semibold text-white">
             {turf.sportsType ?? "Multi-Sport"}
           </span>
@@ -229,8 +295,9 @@ export default function TurfPage() {
             {images.map((_, idx) => (
               <button
                 key={idx}
+                type="button"
                 aria-label={`Go to photo ${idx + 1}`}
-                onClick={() => setCurrentImageIndex(idx)}
+                onClick={() => scrollToSlide(idx)}
                 className={`h-2 rounded-full transition-all duration-150 ${
                   idx === currentImageIndex ? "w-6 bg-brand" : "w-2 bg-white/55 hover:bg-white"
                 }`}

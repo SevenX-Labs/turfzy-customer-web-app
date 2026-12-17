@@ -171,7 +171,8 @@ export async function api<T>(
   }
 
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 12000);
+  const timeoutMs = options.body instanceof FormData ? 30000 : 12000;
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
   const abortFromCaller = () => controller.abort();
   options.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
@@ -179,6 +180,7 @@ export async function api<T>(
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...options,
+      cache: options.cache ?? "no-store",
       headers,
       signal: controller.signal,
     });
