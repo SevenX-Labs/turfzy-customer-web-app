@@ -66,7 +66,6 @@ export const bookingService = {
         bookingId: string;
       }>
     >(`/api/v3/booking/${id}/create-order`, "POST"),
-  platformFee: () => api<ApiEnvelope<unknown>>("/api/v3/platform-fee-slab/active"),
   fullCashStatus: () =>
     api<ApiEnvelope<unknown>>("/api/v3/booking/customer/full-cash-status"),
   confirmPayment: (

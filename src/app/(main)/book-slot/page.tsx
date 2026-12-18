@@ -20,14 +20,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-type PlatformFeeSlab = {
-  id: string;
-  minAmount: number;
-  maxAmount: number;
-  platformFee: number;
-  isActive: boolean;
-};
-
 function formatTime12h(timeStr: string): string {
   if (!timeStr) return "";
   const [hStr, mStr] = timeStr.split(":");
@@ -78,7 +70,6 @@ function BookSlotInner() {
   const [waitlistedSlots, setWaitlistedSlots] = useState<Record<string, number>>({});
   const [isWaitlistClaimActive, setIsWaitlistClaimActive] = useState(paramWaitlistClaim);
 
-  const [slabs, setSlabs] = useState<PlatformFeeSlab[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentType>("FULL_ONLINE");
 
   const [loading, setLoading] = useState(true);
@@ -184,20 +175,16 @@ function BookSlotInner() {
       : generatedDates[0].isoString;
     setSelectedDate(initialDate);
 
-    // Fetch turf details, user profile, active platform fee slabs, and active waitlist claim
+    // Fetch turf details, user profile, and active waitlist claim
     Promise.all([
       turfService.details(turfId),
       profileService.get().catch(() => null),
-      bookingService.platformFee().catch(() => null),
       bookingService.activeClaim(turfId).catch(() => null),
     ])
-      .then(([turfRes, profileRes, slabsRes, claimRes]) => {
+      .then(([turfRes, profileRes, claimRes]) => {
         setTurf(turfRes.data);
         if (profileRes?.data) {
           setUserProfile(profileRes.data);
-        }
-        if (slabsRes?.data) {
-          setSlabs(slabsRes.data as PlatformFeeSlab[]);
         }
         if (claimRes?.data) {
           setActiveClaim(claimRes.data);
@@ -436,16 +423,7 @@ function BookSlotInner() {
 
   const groundCharges = pricingBreakdown.finalPriceTotal;
 
-  const getPlatformFee = () => {
-    if (groundCharges === 0) return 0;
-    const matched = slabs.find(
-      (s) => groundCharges >= s.minAmount && groundCharges <= s.maxAmount
-    );
-    return matched ? matched.platformFee : 49;
-  };
-
-  const platformFee = getPlatformFee();
-  const totalBookingPrice = groundCharges + platformFee;
+  const totalBookingPrice = groundCharges;
   const groundAdvance = Math.round(groundCharges * 0.3);
 
   const getCheckoutAmounts = () => {
@@ -454,7 +432,7 @@ function BookSlotInner() {
     }
     if (paymentMethod === "HALF_ONLINE_HALF_CASH") {
       return {
-        onlineNow: groundAdvance + platformFee,
+        onlineNow: groundAdvance,
         payAtVenue: groundCharges - groundAdvance,
       };
     }
@@ -1144,7 +1122,7 @@ function BookSlotInner() {
                     </div>
                   </div>
                   <span className="shrink-0 font-heading text-sm font-extrabold text-ink tabular-nums">
-                    ₹{groundAdvance + platformFee}
+                    ₹{groundAdvance}
                   </span>
                 </button>
               )}
@@ -1227,15 +1205,6 @@ function BookSlotInner() {
                   ₹{groundCharges}
                 </span>
               </div>
-
-              {platformFee > 0 && (
-                <div className="flex items-center justify-between text-xs sm:text-sm">
-                  <span className="text-ink-muted">Platform Fee</span>
-                  <span className="font-semibold text-ink tabular-nums">
-                    ₹{platformFee}
-                  </span>
-                </div>
-              )}
 
               <div className="border-t border-line pt-3 flex items-center justify-between">
                 <span className="text-sm font-bold text-ink">Total Due Now</span>
