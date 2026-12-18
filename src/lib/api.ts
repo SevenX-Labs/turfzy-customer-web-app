@@ -166,7 +166,12 @@ export async function api<T>(
   }
   headers.set("Accept", "application/json");
 
-  if (token) {
+  const isPublicAuthPath =
+    path.startsWith("/api/v3/auth/user/") ||
+    path.startsWith("/api/v3/auth/owner/") ||
+    path === "/api/v3/auth/refresh";
+
+  if (token && !isPublicAuthPath) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 

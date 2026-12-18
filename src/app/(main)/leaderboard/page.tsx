@@ -272,14 +272,16 @@ export default function LeaderboardPage() {
               {podiumSlots.map(({ player, rank, center }) => {
                 if (!player) return null;
                 const isMe =
-                  player.name === "You" ||
                   player.isCurrentUser ||
-                  (stats?.leaderboard?.currentUser?.rank !== undefined &&
-                    rank === stats.leaderboard.currentUser.rank) ||
+                  player.name === "You" ||
                   (Boolean(myProfile?.username) && player.username === myProfile?.username) ||
-                  (Boolean(myProfile?.name) && player.name === myProfile?.name);
-                const playerAvatar =
-                  resolveAvatarUrl(player) ?? (isMe ? resolveAvatarUrl(myProfile) : null);
+                  (Boolean(myProfile?.name) && player.name === myProfile?.name) ||
+                  (sortBy === "points" &&
+                    stats?.leaderboard?.currentUser?.rank !== undefined &&
+                    rank === stats.leaderboard.currentUser.rank &&
+                    (!stats.leaderboard.currentUser.name ||
+                      player.name === stats.leaderboard.currentUser.name));
+                const playerAvatar = isMe ? resolveAvatarUrl(myProfile) : null;
 
                 return (
                   <div
@@ -328,14 +330,16 @@ export default function LeaderboardPage() {
                 {restPlayers.map((user, idx) => {
                   const rank = idx + 4;
                   const isMe =
-                    user.name === "You" ||
                     user.isCurrentUser ||
-                    (stats?.leaderboard?.currentUser?.rank !== undefined &&
-                      rank === stats.leaderboard.currentUser.rank) ||
+                    user.name === "You" ||
                     (Boolean(myProfile?.username) && user.username === myProfile?.username) ||
-                    (Boolean(myProfile?.name) && user.name === myProfile?.name);
-                  const userAvatar =
-                    resolveAvatarUrl(user) ?? (isMe ? resolveAvatarUrl(myProfile) : null);
+                    (Boolean(myProfile?.name) && user.name === myProfile?.name) ||
+                    (sortBy === "points" &&
+                      stats?.leaderboard?.currentUser?.rank !== undefined &&
+                      rank === stats.leaderboard.currentUser.rank &&
+                      (!stats.leaderboard.currentUser.name ||
+                        user.name === stats.leaderboard.currentUser.name));
+                  const userAvatar = isMe ? resolveAvatarUrl(myProfile) : null;
                   return (
                     <div
                       key={`${rank}-${user.name}`}

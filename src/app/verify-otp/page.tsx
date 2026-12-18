@@ -1,12 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useState } from "react";
+import { ClipboardEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { authService } from "@/services";
 import { saveToken } from "@/lib/api";
 import { Brand, Button, Field } from "@/components/ui";
 
 const RESEND_WAIT_SECONDS = 60;
+
+function sanitizeOtp(raw: string): string {
+  return raw.replace(/\D/g, "").slice(0, 6);
+}
 
 export default function VerifyOtpPage() {
   const router = useRouter();
@@ -18,11 +22,16 @@ export default function VerifyOtpPage() {
   const [resending, setResending] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_WAIT_SECONDS);
 
+  const phoneRef = useRef("");
+
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       try {
-        setPhone(sessionStorage.getItem("turfzy_login_phone") ?? "");
+        const storedPhone = sessionStorage.getItem("turfzy_login_phone") ?? "";
+        phoneRef.current = storedPhone;
+        setPhone(storedPhone);
       } catch {
+        phoneRef.current = "";
         setPhone("");
       }
     });
@@ -41,7 +50,10 @@ export default function VerifyOtpPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (otp.length !== 6) {
+    if (busy) return;
+
+    const cleanCode = sanitizeOtp(otp);
+    if (cleanCode.length !== 6) {
       setNotice("");
       setError("Enter the complete 6-digit OTP.");
       return;
@@ -51,8 +63,17 @@ export default function VerifyOtpPage() {
     setError("");
     setNotice("");
 
+    let targetPhone = phoneRef.current || phone;
+    if (!targetPhone) {
+      try {
+        targetPhone = sessionStorage.getItem("turfzy_login_phone") ?? "";
+      } catch {
+        targetPhone = "";
+      }
+    }
+
     try {
-      const response = await authService.verifyOtp(phone, otp);
+      const response = await authService.verifyOtp(targetPhone, cleanCode);
       saveToken(response.accessToken, response.refreshToken);
       try {
         const pendingRedirect = sessionStorage.getItem("turfzy_post_login_redirect");
@@ -66,26 +87,52 @@ export default function VerifyOtpPage() {
       }
       router.replace(response.isNewUser ? "/profile/edit" : "/home");
     } catch (caughtError: unknown) {
-      setError((caughtError as { message?: string }).message ?? "OTP verification failed.");
+      setError((caughtError as { message?: string })?.message ?? "OTP verification failed.");
     } finally {
       setBusy(false);
     }
   };
 
+  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const pastedText = event.clipboardData?.getData("text") ?? "";
+    const digits = sanitizeOtp(pastedText);
+    if (!digits) return;
+
+    event.preventDefault();
+    setOtp(digits);
+    setError("");
+  };
+
   const resendOtp = async () => {
     if (secondsLeft > 0 || resending) return;
+
+    let targetPhone = phoneRef.current || phone;
+    if (!targetPhone) {
+      try {
+        targetPhone = sessionStorage.getItem("turfzy_login_phone") ?? "";
+      } catch {
+        targetPhone = "";
+      }
+    }
+    if (!targetPhone) {
+      setError("Mobile number is missing. Tap Change Number and try again.");
+      return;
+    }
 
     setResending(true);
     setError("");
     setNotice("");
 
     try {
-      await authService.resendOtp(phone);
+      await authService.resendOtp(targetPhone);
       setOtp("");
       setSecondsLeft(RESEND_WAIT_SECONDS);
       setNotice("A fresh code has been sent to your mobile number.");
-    } catch {
-      setError("Could not resend OTP. Please try again.");
+    } catch (caughtError: unknown) {
+      setError(
+        (caughtError as { message?: string })?.message ??
+          "Could not resend OTP. Please try again."
+      );
     } finally {
       setResending(false);
     }
@@ -132,12 +179,15 @@ export default function VerifyOtpPage() {
           </label>
           <Field
             id="otp"
+            type="text"
             className="mt-2 h-14 text-center text-2xl sm:text-2xl font-bold tracking-[0.45em] sm:tracking-[0.55em] text-ink tabular-nums font-data focus:border-brand focus:ring-3 focus:ring-brand-soft"
             value={otp}
             onChange={(event) => {
-              setOtp(event.target.value.replace(/\D/g, "").slice(0, 6));
+              const next = sanitizeOtp(event.target.value);
+              setOtp(next);
               setError("");
             }}
+            onPaste={handlePaste}
             inputMode="numeric"
             autoComplete="one-time-code"
             autoFocus
@@ -164,6 +214,7 @@ export default function VerifyOtpPage() {
         </div>
 
         <Button
+          type="submit"
           className="mt-6 h-12 w-full text-xs font-semibold uppercase tracking-wider shadow-xs"
           disabled={busy || otp.length !== 6}
         >
@@ -191,4 +242,3 @@ export default function VerifyOtpPage() {
     </main>
   );
 }
-

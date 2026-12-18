@@ -364,10 +364,10 @@ function BookSlotInner() {
     if (!selectedStartTime || !selectedEndTime || !availability) {
       return {
         basePriceTotal: 0,
+        regularPeakTotal: 0,
         finalPriceTotal: 0,
         surgeAmount: 0,
-        surgeMultiplier: 1.0,
-        badge: null as string | null,
+        isPrime: false,
         isWaitlistClaim: false,
       };
     }
@@ -375,31 +375,36 @@ function BookSlotInner() {
     const durationMins = getDurationInMinutes();
     const hours = durationMins / 60;
 
-    // Check if this booking matches an active waitlist claim
-    const isWaitlistClaim = Boolean(
-      isWaitlistClaimActive ||
-      (activeClaim &&
-        activeClaim.turfId === turfId &&
+    // Only apply waitlist claim pricing when the selected date & slot matches the active claim
+    const isWaitlistClaim = activeClaim
+      ? activeClaim.turfId === turfId &&
         activeClaim.bookingDate === selectedDate &&
-        activeClaim.startTime === selectedStartTime)
-    );
+        activeClaim.startTime === selectedStartTime
+      : Boolean(
+          isWaitlistClaimActive &&
+            (!paramStartTime || paramStartTime === selectedStartTime)
+        );
 
     // Look for matching slot pricing from backend
     const matchedPricing = availability.slotPricing?.find(
-      s => s.startTime === selectedStartTime
+      (s) => s.startTime === selectedStartTime
     );
 
     if (matchedPricing) {
       const basePriceTotal = Math.round(matchedPricing.basePrice * hours);
-      const finalPriceTotal = Math.round(matchedPricing.finalPrice * hours);
-      const surgeAmount = Math.max(0, finalPriceTotal - basePriceTotal);
+      const regularPeakTotal = Math.round(matchedPricing.finalPrice * hours);
+      const isPrime =
+        matchedPricing.surgeMultiplier > 1.0 || regularPeakTotal > basePriceTotal;
+      const savings = isWaitlistClaim
+        ? Math.max(0, regularPeakTotal - basePriceTotal)
+        : 0;
 
       return {
         basePriceTotal,
-        finalPriceTotal: isWaitlistClaim ? basePriceTotal : finalPriceTotal,
-        surgeAmount: isWaitlistClaim ? surgeAmount : (matchedPricing.surgeMultiplier > 1 ? surgeAmount : 0),
-        surgeMultiplier: matchedPricing.surgeMultiplier,
-        badge: matchedPricing.badge,
+        regularPeakTotal,
+        finalPriceTotal: isWaitlistClaim ? basePriceTotal : regularPeakTotal,
+        surgeAmount: savings,
+        isPrime,
         isWaitlistClaim,
       };
     }
@@ -413,13 +418,22 @@ function BookSlotInner() {
 
     return {
       basePriceTotal: total,
+      regularPeakTotal: total,
       finalPriceTotal: total,
       surgeAmount: 0,
-      surgeMultiplier: 1.0,
-      badge: null,
+      isPrime: isNight || availability.pricing.isWeekend,
       isWaitlistClaim,
     };
-  }, [selectedStartTime, selectedEndTime, availability, isWaitlistClaimActive, activeClaim, turfId, selectedDate]);
+  }, [
+    selectedStartTime,
+    selectedEndTime,
+    availability,
+    isWaitlistClaimActive,
+    activeClaim,
+    turfId,
+    selectedDate,
+    paramStartTime,
+  ]);
 
   const groundCharges = pricingBreakdown.finalPriceTotal;
 
@@ -636,6 +650,8 @@ function BookSlotInner() {
     turf.entranceUrl ||
     "/images/turf-fallback.jpg";
 
+  const visibleStartTimes = startTimes.filter(shouldShowSlot);
+
   return (
     <div className="mx-auto max-w-3xl px-4 pt-3 pb-44 sm:px-6 sm:pb-40 lg:pb-32">
       {/* 1. MINIMAL STEP HEADER + 2-SEGMENT PROGRESS BAR */}
@@ -720,8 +736,8 @@ function BookSlotInner() {
               </p>
               {availability?.clusterOccupancyPercent !== undefined &&
                 availability.clusterOccupancyPercent > 50 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
-                    <Flame className="h-3 w-3 text-amber-600" />
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-400 tabular-nums">
+                    <Flame className="h-3 w-3 text-amber-500 dark:text-amber-400" strokeWidth={1.75} />
                     {Math.round(availability.clusterOccupancyPercent)}% Evening Occupancy
                   </span>
                 )}
@@ -799,16 +815,19 @@ function BookSlotInner() {
             <>
               {/* Start Time Grid */}
               <section>
-                <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                  Start Time
-                </p>
-                {startTimes.length === 0 ? (
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                    Start Time
+                  </p>
+                </div>
+
+                {visibleStartTimes.length === 0 ? (
                   <p className="rounded-2xl border border-line bg-surface p-5 text-center text-sm text-ink-muted">
                     No operating hours defined for this date.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
-                    {startTimes.filter(shouldShowSlot).map((time) => {
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {visibleStartTimes.map((time) => {
                       const slotState = getSlotState(time);
                       const isBooked = slotState === "BOOKED";
                       const isClosed = slotState === "CLOSED";
@@ -817,52 +836,46 @@ function BookSlotInner() {
                       const pricing = getSlotPricingInfo(time);
 
                       const displayTime = formatTime12h(time);
-                      const isSurged = Boolean(
-                        pricing &&
-                          (pricing.surgeMultiplier > 1.0 ||
-                            pricing.finalPrice > pricing.basePrice)
-                      );
                       const waitlistPos = waitlistedSlots[time];
 
                       if (isBooked) {
                         return (
                           <div
                             key={time}
-                            className="flex flex-col justify-between rounded-2xl border border-red-200/70 bg-red-50/40 p-3 text-center"
+                            className="flex flex-col justify-between rounded-xl border border-error/25 bg-error/10 p-2.5 text-center"
                           >
                             <div>
-                              <span className="block text-xs font-bold text-ink-muted line-through">
+                              <span className="block text-xs font-semibold text-ink-muted line-through tabular-nums">
                                 {booking
                                   ? `${formatTime12h(booking.startTime)} – ${formatTime12h(
                                       booking.endTime
                                     )}`
                                   : displayTime}
                               </span>
-                              <div className="mt-1 text-[10px] font-bold uppercase text-red-600">
+                              <div className="mt-0.5 text-[10px] font-bold uppercase text-error">
                                 Booked
                               </div>
                             </div>
 
-                            <div className="mt-2.5 border-t border-red-100 pt-2">
+                            <div className="mt-2 border-t border-error/20 pt-2">
                               {waitlistPos ? (
-                                <div className="flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-800">
-                                  <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                                  <span>Waitlisted (#{waitlistPos})</span>
+                                <div className="flex items-center justify-center gap-1 rounded-lg border border-brand/25 bg-brand-soft px-2 py-1 text-[10px] font-bold text-brand-deep">
+                                  <CheckCircle2 className="h-3 w-3 text-brand" />
+                                  <span>#{waitlistPos}</span>
                                 </div>
                               ) : (
                                 <div>
                                   <button
                                     type="button"
                                     onClick={() => handleOpenWaitlist(time)}
-                                    className="flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 px-2 py-1.5 text-[11px] font-bold text-[#000000] transition-transform hover:bg-amber-400 active:scale-95"
+                                    className="flex min-h-[32px] w-full items-center justify-center gap-1 rounded-lg border-0 bg-amber-500 px-2 py-1 text-[11px] font-semibold text-[#000000] transition-transform hover:bg-amber-400 active:scale-95"
                                   >
                                     <Bell className="h-3 w-3" />
-                                    <span>Join Waitlist</span>
+                                    <span>Waitlist</span>
                                   </button>
                                   {pricing && pricing.waitlistCount > 0 && (
-                                    <span className="mt-1 block text-[10px] font-semibold text-ink-muted">
-                                      {pricing.waitlistCount}{" "}
-                                      {pricing.waitlistCount === 1 ? "player" : "players"} waiting
+                                    <span className="mt-1 block text-[10px] font-medium text-ink-muted tabular-nums">
+                                      {pricing.waitlistCount} waiting
                                     </span>
                                   )}
                                 </div>
@@ -878,10 +891,12 @@ function BookSlotInner() {
                             key={time}
                             type="button"
                             disabled
-                            className="min-h-[64px] cursor-not-allowed rounded-xl border border-line bg-surface-2 p-3 text-center text-ink-muted line-through opacity-35"
+                            className="min-h-[60px] cursor-not-allowed rounded-xl border border-line bg-surface-2 px-2 py-2.5 text-center text-ink-muted line-through opacity-35"
                           >
-                            <span className="block text-xs font-bold">{displayTime}</span>
-                            <span className="mt-1 block text-[10px] font-semibold uppercase">
+                            <span className="block text-xs font-semibold tabular-nums">
+                              {displayTime}
+                            </span>
+                            <span className="mt-0.5 block text-[10px] font-medium uppercase">
                               Closed
                             </span>
                           </button>
@@ -894,50 +909,45 @@ function BookSlotInner() {
                       const basePrice = pricing
                         ? pricing.basePrice
                         : turf.weekdayDayPrice || 800;
+                      const isSlotWaitlistClaim = activeClaim
+                        ? activeClaim.turfId === turfId &&
+                          activeClaim.bookingDate === selectedDate &&
+                          activeClaim.startTime === time
+                        : Boolean(isWaitlistClaimActive && paramStartTime === time);
+                      const showWaitlistSavings =
+                        isSlotWaitlistClaim && finalPrice > basePrice;
+                      const cardPrice = showWaitlistSavings ? basePrice : finalPrice;
 
                       return (
                         <button
                           key={time}
                           type="button"
                           onClick={() => setSelectedStartTime(time)}
-                          className={`relative min-h-[64px] rounded-xl border p-3 text-center transition-transform duration-100 active:scale-[0.97] ${
+                          className={`flex min-h-[64px] flex-col items-center justify-center rounded-xl border px-2 py-2.5 text-center transition-transform duration-100 active:scale-[0.97] ${
                             isSelected
                               ? "border-brand bg-brand text-[#000000]"
                               : "border-line bg-surface text-ink hover:border-ink-muted/40"
                           }`}
                         >
-                          {isSurged && (
-                            <span
-                              className={`absolute -top-2 right-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
-                                isSelected
-                                  ? "bg-[#111114] text-[#89e900]"
-                                  : "bg-amber-500 text-[#000000]"
-                              }`}
-                            >
-                              {pricing?.badge ||
-                                `⚡ ${(pricing?.surgeMultiplier ?? 1).toFixed(1)}x`}
-                            </span>
-                          )}
-
-                          <span className="block text-xs font-bold tabular-nums">
+                          <span className="text-xs sm:text-[13px] font-semibold whitespace-nowrap tabular-nums font-data">
                             {displayTime}
                           </span>
 
-                          <div className="mt-1 flex items-center justify-center gap-1.5 tabular-nums">
+                          <div className="mt-1 flex items-baseline justify-center gap-1 tabular-nums">
                             <span
-                              className={`text-sm font-extrabold ${
-                                isSelected ? "text-[#000000]" : "text-ink"
+                              className={`text-xs font-bold ${
+                                isSelected ? "text-[#000000]" : "text-ink-muted"
                               }`}
                             >
-                              ₹{finalPrice}
+                              ₹{cardPrice}
                             </span>
-                            {isSurged && finalPrice > basePrice && (
+                            {showWaitlistSavings && (
                               <span
-                                className={`text-[10px] font-semibold line-through ${
-                                  isSelected ? "text-[#000000]/65" : "text-ink-muted"
+                                className={`text-[10px] font-medium line-through ${
+                                  isSelected ? "text-[#000000]/60" : "text-ink-muted/60"
                                 }`}
                               >
-                                ₹{basePrice}
+                                ₹{finalPrice}
                               </span>
                             )}
                           </div>
@@ -1172,39 +1182,58 @@ function BookSlotInner() {
               Bill Summary
             </p>
             <div className="rounded-2xl border border-line bg-surface p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="text-ink-muted">
-                  Slot Base Rate ({getDurationCompact()})
-                </span>
-                <span className="font-semibold text-ink tabular-nums">
-                  ₹{pricingBreakdown.basePriceTotal}
-                </span>
-              </div>
+              {pricingBreakdown.isWaitlistClaim && pricingBreakdown.surgeAmount > 0 ? (
+                <>
+                  <div className="flex items-center justify-between text-xs sm:text-sm">
+                    <span className="text-ink-muted">
+                      Regular Slot Rate ({getDurationCompact()})
+                    </span>
+                    <span className="font-semibold text-ink tabular-nums">
+                      ₹{pricingBreakdown.regularPeakTotal}
+                    </span>
+                  </div>
 
-              {pricingBreakdown.isWaitlistClaim ? (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/80 p-2.5 text-xs font-bold text-emerald-700">
-                  <span className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                    Waitlist Priority Benefit (Surge Bypassed)
-                  </span>
-                  <span className="tabular-nums">-₹{pricingBreakdown.surgeAmount}</span>
-                </div>
-              ) : pricingBreakdown.surgeAmount > 0 ? (
-                <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-xs font-bold text-amber-700">
-                  <span className="flex items-center gap-1.5">
-                    <Flame className="h-4 w-4 text-amber-600" />
-                    Live Peak Surge ({(pricingBreakdown.surgeMultiplier ?? 1).toFixed(1)}x)
-                  </span>
-                  <span className="tabular-nums">+₹{pricingBreakdown.surgeAmount}</span>
-                </div>
-              ) : null}
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-brand/25 bg-brand-soft px-3 py-2.5 text-xs font-semibold text-brand-deep dark:text-brand">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <ShieldCheck className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} />
+                      <span className="truncate">
+                        Waitlist Priority Benefit — Prime fee waived
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">
+                      -₹{pricingBreakdown.surgeAmount}
+                    </span>
+                  </div>
 
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="text-ink-muted">Ground Charges</span>
-                <span className="font-semibold text-ink tabular-nums">
-                  ₹{groundCharges}
-                </span>
-              </div>
+                  <div className="flex items-center justify-between text-xs sm:text-sm">
+                    <span className="text-ink-muted">
+                      Ground Charges ({getDurationCompact()})
+                    </span>
+                    <span className="font-semibold text-ink tabular-nums">
+                      ₹{groundCharges}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-xs sm:text-sm">
+                    <span className="text-ink-muted">
+                      {pricingBreakdown.isPrime
+                        ? `Slot Charges (${getDurationCompact()} · Prime Hours)`
+                        : `Ground Charges (${getDurationCompact()})`}
+                    </span>
+                    <span className="font-semibold text-ink tabular-nums">
+                      ₹{groundCharges}
+                    </span>
+                  </div>
+
+                  {pricingBreakdown.isPrime && (
+                    <p className="text-[11px] text-ink-muted">
+                      Prices reflect peak evening, weekend, or demand slots.
+                    </p>
+                  )}
+                </>
+              )}
 
               <div className="border-t border-line pt-3 flex items-center justify-between">
                 <span className="text-sm font-bold text-ink">Total Due Now</span>
@@ -1243,7 +1272,7 @@ function BookSlotInner() {
               type="button"
               disabled={!selectedStartTime || !selectedEndTime}
               onClick={() => setStep("CHECKOUT")}
-              className="inline-flex h-11 min-w-[132px] items-center justify-center rounded-xl bg-brand px-6 text-sm font-semibold text-[#000000] transition-transform duration-100 hover:bg-brand-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-muted/50 disabled:border disabled:border-line"
+              className="inline-flex h-11 min-w-[132px] items-center justify-center rounded-xl border-0 outline-none bg-brand px-6 text-sm font-semibold text-[#000000] transition-transform duration-100 hover:bg-brand-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-ink-muted/50 disabled:border disabled:border-line"
             >
               {selectedStartTime && selectedEndTime ? "Continue" : "Select Slot"}
             </button>
@@ -1252,7 +1281,7 @@ function BookSlotInner() {
               type="button"
               disabled={busy}
               onClick={initiatePayment}
-              className="inline-flex h-11 min-w-[152px] items-center justify-center gap-2 rounded-xl bg-brand px-6 text-sm font-semibold text-[#000000] transition-transform duration-100 hover:bg-brand-hover active:scale-95 disabled:opacity-50"
+              className="inline-flex h-11 min-w-[152px] items-center justify-center gap-2 rounded-xl border-0 outline-none bg-brand px-6 text-sm font-semibold text-[#000000] transition-transform duration-100 hover:bg-brand-hover active:scale-95 disabled:opacity-50"
             >
               {busy ? (
                 <>
@@ -1260,7 +1289,7 @@ function BookSlotInner() {
                   <span>Processing...</span>
                 </>
               ) : (
-                <span>
+                <span className="tabular-nums">
                   {onlineNow === 0 ? "Confirm Booking" : `Pay ₹${onlineNow}`}
                 </span>
               )}

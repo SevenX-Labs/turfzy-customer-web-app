@@ -558,11 +558,12 @@ export default function HomePage() {
                 const isMe =
                   player.isCurrentUser ||
                   player.name === "You" ||
-                  (myRank?.rank !== undefined && rank === myRank.rank) ||
                   (Boolean(profile?.username) && player.username === profile?.username) ||
-                  (Boolean(profile?.name) && player.name === profile?.name);
-                const playerAvatar =
-                  resolveAvatarUrl(player) ?? (isMe ? resolveAvatarUrl(profile) : null);
+                  (Boolean(profile?.name) && player.name === profile?.name) ||
+                  (myRank?.rank !== undefined &&
+                    rank === myRank.rank &&
+                    (!profile?.name || player.name === "You" || player.name === profile.name));
+                const playerAvatar = isMe ? resolveAvatarUrl(profile) : null;
 
                 return (
                   <div
