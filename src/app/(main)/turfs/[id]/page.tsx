@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { turfService } from "@/services";
+import { turfService, bookingService } from "@/services";
+import { HoldWindowBanner } from "@/components/HoldWindowBanner";
+import type { ActiveWaitlistClaim } from "@/types/domain";
 import type { Turf } from "@/types/domain";
 import { Button } from "@/components/ui";
 import {
@@ -57,6 +59,7 @@ export default function TurfPage() {
     return cachedTurf ? { id, turf: cachedTurf } : null;
   });
   const [error, setError] = useState("");
+  const [activeClaim, setActiveClaim] = useState<ActiveWaitlistClaim | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
   const pauseUntilRef = useRef<number>(0);
@@ -68,6 +71,7 @@ export default function TurfPage() {
       await Promise.resolve();
       const cachedTurf = turfService.cached(id);
       setError("");
+      bookingService.activeClaim(id).then((r) => { if (r?.data) setActiveClaim(r.data); }).catch(() => null);
       turfService
         .details(id)
         .then((response) => {
@@ -212,6 +216,12 @@ export default function TurfPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-4 pb-40 sm:px-6 sm:py-6 lg:px-9 lg:pb-12">
+      {activeClaim && (
+        <HoldWindowBanner
+          claim={activeClaim}
+          onExpired={() => setActiveClaim(null)}
+        />
+      )}
       {/* 1. Media Section: Touch-Swipe & Scroll-Snap Carousel */}
       <div className="relative overflow-hidden rounded-2xl bg-[#0E0E10] aspect-[16/10] sm:aspect-[16/9] max-h-[460px] w-full">
         {images.length > 0 ? (

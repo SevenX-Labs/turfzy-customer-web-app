@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const accessCookie = request.cookies.get("turfzy_access_token")?.value;
   const hasToken =
     Boolean(accessCookie) && accessCookie !== "dev_player_session";
@@ -10,10 +10,14 @@ export function middleware(request: NextRequest) {
   // Protected route checks run in AppShell after client hydration so localStorage tokens
   // are never dropped during SSR or on LAN HTTP refresh.
   if ((pathname === "/login" || pathname === "/verify-otp") && hasToken) {
-    return NextResponse.redirect(new URL("/home", request.url));
+    const redirectParam = request.nextUrl.searchParams.get("redirect");
+    const safeRedirect =
+      redirectParam && redirectParam.startsWith("/") ? redirectParam : "/home";
+    return NextResponse.redirect(new URL(safeRedirect, request.url));
   }
 
+  void search;
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/((?!api|_next|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!api|_next|\\.well-known|favicon.ico).*)"] };

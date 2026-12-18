@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FormEvent, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import { authService } from "@/services";
 import { Brand, Button } from "@/components/ui";
 
@@ -11,13 +11,24 @@ function formatIndianPhone(digits: string): string {
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
 }
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-
+  const searchParams = useSearchParams();
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const redirect = searchParams.get("redirect");
+    if (redirect && redirect.startsWith("/")) {
+      try {
+        sessionStorage.setItem("turfzy_post_login_redirect", redirect);
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
+    }
+  }, [searchParams]);
 
   const handlePhoneChange = (raw: string) => {
     let clean = raw.replace(/\D/g, "");
@@ -252,5 +263,13 @@ export default function LoginPage() {
         </footer>
       </section>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

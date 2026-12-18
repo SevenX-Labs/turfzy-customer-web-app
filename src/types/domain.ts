@@ -54,3 +54,42 @@ export type PaymentStatus = "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED";
 export type PaymentType = "FULL_ONLINE" | "HALF_ONLINE_HALF_CASH" | "FULL_CASH";
 export type Booking = { id: string; displayId: string; turfId?: string; bookingDate: string; startTime: string; endTime: string; durationMins?: number; bookingStatus: BookingStatus; paymentStatus: PaymentStatus; paymentType?: PaymentType; amount: number; depositAmount?: number; amountToPay: number; remainingAmount?: number; groundCharge?: number; platformFee?: number; remainingAtTurf?: number; onlinePayable?: number; advanceAmount?: number; checkInPin?: string | null; qrCode?: string | null; turf?: Turf };
 export type Notification = { id: string; title: string; body: string; type?: string; isRead: boolean; createdAt: string; data?: any };
+
+
+export type SlotPricing = {
+  startTime: string;
+  endTime: string;
+  basePrice: number;
+  finalPrice: number;
+  surgeMultiplier: number;
+  badge: string | null;
+  isWaitlistAvailable: boolean;
+  waitlistCount: number;
+};
+
+export type ActiveWaitlistClaim = {
+  waitlistId: string;
+  turfId: string;
+  turfName: string;
+  bookingDate: string;
+  startTime: string;
+  endTime: string;
+  basePrice: number;
+  expiresAt: string;
+  remainingSeconds: number;
+};
+
+export type AvailabilityData = {
+  openTime: string;
+  closeTime: string;
+  minBookableTime?: string | null;
+  clusterOccupancyPercent?: number;
+  bookedSlots: { startTime: string; endTime: string; isExpired?: boolean }[];
+  slotPricing?: SlotPricing[];
+  pricing: {
+    dayPrice: number;
+    nightPrice: number;
+    nightStartsAt: string;
+    isWeekend: boolean;
+  };
+};

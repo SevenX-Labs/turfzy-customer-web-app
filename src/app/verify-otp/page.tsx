@@ -54,6 +54,16 @@ export default function VerifyOtpPage() {
     try {
       const response = await authService.verifyOtp(phone, otp);
       saveToken(response.accessToken, response.refreshToken);
+      try {
+        const pendingRedirect = sessionStorage.getItem("turfzy_post_login_redirect");
+        if (pendingRedirect && pendingRedirect.startsWith("/")) {
+          sessionStorage.removeItem("turfzy_post_login_redirect");
+          router.replace(pendingRedirect);
+          return;
+        }
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
       router.replace(response.isNewUser ? "/profile/edit" : "/home");
     } catch (caughtError: unknown) {
       setError((caughtError as { message?: string }).message ?? "OTP verification failed.");

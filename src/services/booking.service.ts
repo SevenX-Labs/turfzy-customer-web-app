@@ -1,6 +1,11 @@
 import { api, fetchAuthorizedBlob, request } from "@/lib/api";
 import type { ApiEnvelope } from "@/types/api";
-import type { Booking, PaymentType } from "@/types/domain";
+import type {
+  ActiveWaitlistClaim,
+  AvailabilityData,
+  Booking,
+  PaymentType,
+} from "@/types/domain";
 
 export type CreateBookingInput = {
   turfId: string;
@@ -15,15 +20,24 @@ export type CreateBookingInput = {
 
 export const bookingService = {
   availability: (id: string, date: string) =>
-    api<
-      ApiEnvelope<{
-        openTime: string;
-        closeTime: string;
-        minBookableTime?: string;
-        bookedSlots: { startTime: string; endTime: string; isExpired?: boolean }[];
-        pricing: Record<string, unknown>;
-      }>
-    >(`/api/v3/booking/availability/${id}?date=${encodeURIComponent(date)}`),
+    api<ApiEnvelope<AvailabilityData>>(
+      `/api/v3/booking/availability/${id}?date=${encodeURIComponent(date)}`
+    ),
+  joinWaitlist: (
+    turfId: string,
+    data: { bookingDate: string; startTime: string; endTime: string }
+  ) =>
+    request<ApiEnvelope<{ waitlistId: string; position: number }>>(
+      `/api/v3/booking/${turfId}/waitlist`,
+      "POST",
+      data
+    ),
+  activeClaim: (turfId?: string) =>
+    api<ApiEnvelope<ActiveWaitlistClaim | null>>(
+      `/api/v3/booking/customer/active-waitlist-claim${
+        turfId ? `?turfId=${encodeURIComponent(turfId)}` : ""
+      }`
+    ),
   create: (body: CreateBookingInput) =>
     request<ApiEnvelope<Booking>>("/api/v3/booking", "POST", body),
   quickPayAtTurf: (

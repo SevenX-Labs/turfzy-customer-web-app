@@ -69,10 +69,19 @@ function AppShellContent({ children }: { children: ReactNode }) {
     let cancelled = false;
     authLostRef.current = false;
 
+    const redirectToLogin = () => {
+      const target = `${window.location.pathname}${window.location.search}`;
+      const loginTarget =
+        target && target !== "/" && !target.startsWith("/login")
+          ? `/login?redirect=${encodeURIComponent(target)}`
+          : "/login";
+      router.replace(loginTarget);
+    };
+
     const handleUnauthorized = () => {
       if (cancelled || authLostRef.current) return;
       authLostRef.current = true;
-      router.replace("/login");
+      redirectToLogin();
     };
 
     const handleProfileUpdated = (event: Event) => {
@@ -88,7 +97,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
     const token = getToken();
     if (!token) {
       authLostRef.current = true;
-      router.replace("/login");
+      redirectToLogin();
       return () => {
         cancelled = true;
         window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);

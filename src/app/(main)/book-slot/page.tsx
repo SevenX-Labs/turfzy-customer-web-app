@@ -1,17 +1,23 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, useMemo, Suspense } from "react";
 import { bookingService, turfService, profileService } from "@/services";
-import type { PaymentType, Turf } from "@/types/domain";
+import type { PaymentType, Turf, SlotPricing, ActiveWaitlistClaim, AvailabilityData } from "@/types/domain";
+import { WaitlistModal } from "@/components/WaitlistModal";
+import { HoldWindowBanner } from "@/components/HoldWindowBanner";
 import {
   ArrowLeft,
+  Bell,
   Calendar,
   Check,
+  CheckCircle2,
   Clock,
+  Flame,
   Info,
   Loader2,
   MapPin,
+  ShieldCheck,
 } from "lucide-react";
 
 type PlatformFeeSlab = {
@@ -20,18 +26,6 @@ type PlatformFeeSlab = {
   maxAmount: number;
   platformFee: number;
   isActive: boolean;
-};
-
-type AvailabilityResponse = {
-  openTime: string;
-  closeTime: string;
-  bookedSlots: { startTime: string; endTime: string; isExpired?: boolean }[];
-  pricing: {
-    dayPrice: number;
-    nightPrice: number;
-    nightStartsAt: string;
-    isWeekend: boolean;
-  };
 };
 
 function formatTime12h(timeStr: string): string {
@@ -44,11 +38,13 @@ function formatTime12h(timeStr: string): string {
   const hour12 = h % 12 === 0 ? 12 : h % 12;
   return `${hour12}:${String(m).padStart(2, "0")} ${period}`;
 }
-
 function BookSlotInner() {
   const params = useSearchParams();
   const router = useRouter();
   const turfId = params.get("turfId") ?? "";
+  const paramDate = params.get("date");
+  const paramStartTime = params.get("startTime") || params.get("slot");
+  const paramWaitlistClaim = params.get("waitlistClaim") === "true" || params.get("waitlistClaim") === "1";
 
   const [step, setStep] = useState<"SLOT" | "CHECKOUT">("SLOT");
   const [turf, setTurf] = useState<Turf | null>(null);
@@ -62,13 +58,25 @@ function BookSlotInner() {
     { isoString: string; dayName: string; dayNum: number; monthName: string }[]
   >([]);
   const [selectedDate, setSelectedDate] = useState("");
-  const [availability, setAvailability] = useState<AvailabilityResponse | null>(null);
+  const [availability, setAvailability] = useState<AvailabilityData | null>(null);
 
   const [startTimes, setStartTimes] = useState<string[]>([]);
   const [endTimes, setEndTimes] = useState<string[]>([]);
   const [selectedStartTime, setSelectedStartTime] = useState<string | null>(null);
   const [selectedEndTime, setSelectedEndTime] = useState<string | null>(null);
   const [sport, setSport] = useState("BOTH");
+
+  // Waitlist & Surge State
+  const [activeClaim, setActiveClaim] = useState<ActiveWaitlistClaim | null>(null);
+  const [waitlistModalOpen, setWaitlistModalOpen] = useState(false);
+  const [waitlistModalSlot, setWaitlistModalSlot] = useState<{
+    startTime: string;
+    endTime: string;
+    waitlistCount: number;
+    basePrice: number;
+  } | null>(null);
+  const [waitlistedSlots, setWaitlistedSlots] = useState<Record<string, number>>({});
+  const [isWaitlistClaimActive, setIsWaitlistClaimActive] = useState(paramWaitlistClaim);
 
   const [slabs, setSlabs] = useState<PlatformFeeSlab[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<PaymentType>("FULL_ONLINE");
@@ -84,6 +92,7 @@ function BookSlotInner() {
     return () => window.clearInterval(timer);
   }, []);
 
+  // --- Utility functions for hourly slot generation ---
   function generateStartTimes(open: string, close: string) {
     const list: string[] = [];
     const [startH] = open.split(":").map(Number);
@@ -129,7 +138,7 @@ function BookSlotInner() {
     return hours * 60 + minutes;
   }
 
-  // 1. Generate next 7 days & fetch initial turf details/slabs
+  // 1. Generate next 7 days & fetch initial turf details/slabs/activeClaim
   useEffect(() => {
     if (!turfId) {
       setError("No turf ID provided in the URL.");
@@ -170,20 +179,35 @@ function BookSlotInner() {
     }
 
     setDates(generatedDates);
-    setSelectedDate(generatedDates[0].isoString);
+    const initialDate = paramDate && generatedDates.some(d => d.isoString === paramDate)
+      ? paramDate
+      : generatedDates[0].isoString;
+    setSelectedDate(initialDate);
 
+    // Fetch turf details, user profile, active platform fee slabs, and active waitlist claim
     Promise.all([
       turfService.details(turfId),
       profileService.get().catch(() => null),
       bookingService.platformFee().catch(() => null),
+      bookingService.activeClaim(turfId).catch(() => null),
     ])
-      .then(([turfRes, profileRes, slabsRes]) => {
+      .then(([turfRes, profileRes, slabsRes, claimRes]) => {
         setTurf(turfRes.data);
         if (profileRes?.data) {
           setUserProfile(profileRes.data);
         }
         if (slabsRes?.data) {
           setSlabs(slabsRes.data as PlatformFeeSlab[]);
+        }
+        if (claimRes?.data) {
+          setActiveClaim(claimRes.data);
+          // If param requested waitlist claim or active claim matches today
+          if (paramWaitlistClaim || claimRes.data.bookingDate === initialDate) {
+            setIsWaitlistClaimActive(true);
+            if (claimRes.data.startTime) {
+              setSelectedStartTime(claimRes.data.startTime);
+            }
+          }
         }
       })
       .catch((err) => {
@@ -199,17 +223,21 @@ function BookSlotInner() {
     if (!turfId || !selectedDate) return;
 
     setSlotsLoading(true);
-    setSelectedStartTime(null);
-    setSelectedEndTime(null);
+    if (!paramStartTime || selectedStartTime !== paramStartTime) {
+      setSelectedStartTime(null);
+      setSelectedEndTime(null);
+    }
 
     bookingService
       .availability(turfId, selectedDate)
       .then((res) => {
-        const data = res.data as AvailabilityResponse;
+        const data = res.data;
         setAvailability({
           openTime: data.openTime,
           closeTime: data.closeTime,
           bookedSlots: data.bookedSlots || [],
+          clusterOccupancyPercent: data.clusterOccupancyPercent,
+          slotPricing: data.slotPricing || [],
           pricing: {
             dayPrice: Number(data.pricing?.dayPrice ?? 0),
             nightPrice: Number(data.pricing?.nightPrice ?? 0),
@@ -220,7 +248,12 @@ function BookSlotInner() {
 
         const open = data.openTime || "06:00";
         const close = data.closeTime || "23:00";
-        setStartTimes(generateStartTimes(open, close));
+        const times = generateStartTimes(open, close);
+        setStartTimes(times);
+
+        if (paramStartTime && times.includes(paramStartTime)) {
+          setSelectedStartTime(paramStartTime);
+        }
       })
       .catch((err) => {
         setError(err.message ?? "Could not load slot availability.");
@@ -318,6 +351,10 @@ function BookSlotInner() {
     return "AVAILABLE";
   };
 
+  const getSlotPricingInfo = (timeStr: string): SlotPricing | null => {
+    if (!availability?.slotPricing) return null;
+    return availability.slotPricing.find((s) => s.startTime === timeStr) || null;
+  };
   const getDurationInMinutes = () => {
     if (!selectedStartTime || !selectedEndTime) return 0;
     const [startH] = selectedStartTime.split(":").map(Number);
@@ -336,24 +373,68 @@ function BookSlotInner() {
     return `${h}h ${m}m`;
   };
 
-  const calculateGroundCharges = () => {
-    if (!selectedStartTime || !selectedEndTime || !availability) return 0;
+  const pricingBreakdown = useMemo(() => {
+    if (!selectedStartTime || !selectedEndTime || !availability) {
+      return {
+        basePriceTotal: 0,
+        finalPriceTotal: 0,
+        surgeAmount: 0,
+        surgeMultiplier: 1.0,
+        badge: null as string | null,
+        isWaitlistClaim: false,
+      };
+    }
+
     const durationMins = getDurationInMinutes();
-    const [startH] = selectedStartTime.split(":").map(Number);
-    const nightStartH = parseInt(
-      availability.pricing.nightStartsAt.split(":")[0],
-      10
+    const hours = durationMins / 60;
+
+    // Check if this booking matches an active waitlist claim
+    const isWaitlistClaim = Boolean(
+      isWaitlistClaimActive ||
+      (activeClaim &&
+        activeClaim.turfId === turfId &&
+        activeClaim.bookingDate === selectedDate &&
+        activeClaim.startTime === selectedStartTime)
     );
 
+    // Look for matching slot pricing from backend
+    const matchedPricing = availability.slotPricing?.find(
+      s => s.startTime === selectedStartTime
+    );
+
+    if (matchedPricing) {
+      const basePriceTotal = Math.round(matchedPricing.basePrice * hours);
+      const finalPriceTotal = Math.round(matchedPricing.finalPrice * hours);
+      const surgeAmount = Math.max(0, finalPriceTotal - basePriceTotal);
+
+      return {
+        basePriceTotal,
+        finalPriceTotal: isWaitlistClaim ? basePriceTotal : finalPriceTotal,
+        surgeAmount: isWaitlistClaim ? surgeAmount : (matchedPricing.surgeMultiplier > 1 ? surgeAmount : 0),
+        surgeMultiplier: matchedPricing.surgeMultiplier,
+        badge: matchedPricing.badge,
+        isWaitlistClaim,
+      };
+    }
+
+    // Fallback to day/night pricing if slotPricing is not present
+    const [startH] = selectedStartTime.split(":").map(Number);
+    const nightStartH = parseInt(availability.pricing.nightStartsAt.split(":")[0], 10);
     const isNight = startH >= nightStartH;
-    const rate = isNight
-      ? availability.pricing.nightPrice
-      : availability.pricing.dayPrice;
+    const rate = isNight ? availability.pricing.nightPrice : availability.pricing.dayPrice;
+    const total = Math.round(rate * hours);
 
-    return Math.round(rate * (durationMins / 60));
-  };
+    return {
+      basePriceTotal: total,
+      finalPriceTotal: total,
+      surgeAmount: 0,
+      surgeMultiplier: 1.0,
+      badge: null,
+      isWaitlistClaim,
+    };
+  }, [selectedStartTime, selectedEndTime, availability, isWaitlistClaimActive, activeClaim, turfId, selectedDate]);
 
-  const groundCharges = calculateGroundCharges();
+  const groundCharges = pricingBreakdown.finalPriceTotal;
 
   const getPlatformFee = () => {
     if (groundCharges === 0) return 0;
@@ -382,6 +463,21 @@ function BookSlotInner() {
 
   const { onlineNow, payAtVenue } = getCheckoutAmounts();
 
+  // Open waitlist modal for a booked slot
+  const handleOpenWaitlist = (startTimeStr: string) => {
+    const pricing = getSlotPricingInfo(startTimeStr);
+    const [startH] = startTimeStr.split(":").map(Number);
+    const nextH = (startH + 1) % 24;
+    const endTimeStr = `${nextH.toString().padStart(2, "0")}:00`;
+
+    setWaitlistModalSlot({
+      startTime: startTimeStr,
+      endTime: endTimeStr,
+      waitlistCount: pricing?.waitlistCount || 0,
+      basePrice: pricing?.basePrice || turf?.weekdayDayPrice || 800,
+    });
+    setWaitlistModalOpen(true);
+  };
   const getFormattedDateString = (isoDate: string) => {
     if (!isoDate) return "";
     const matched = dates.find((d) => d.isoString === isoDate);
@@ -610,6 +706,24 @@ function BookSlotInner() {
         </div>
       </header>
 
+      {/* 10-Minute Hold Window Countdown Banner */}
+      {activeClaim && (
+        <HoldWindowBanner
+          claim={activeClaim}
+          onBookNow={() => {
+            if (activeClaim.bookingDate) setSelectedDate(activeClaim.bookingDate);
+            if (activeClaim.startTime) setSelectedStartTime(activeClaim.startTime);
+            if (activeClaim.endTime) setSelectedEndTime(activeClaim.endTime);
+            setIsWaitlistClaimActive(true);
+            setStep("CHECKOUT");
+          }}
+          onExpired={() => {
+            setActiveClaim(null);
+            setIsWaitlistClaimActive(false);
+          }}
+        />
+      )}
+
       {error && (
         <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-error/25 bg-error/10 p-3.5 text-xs sm:text-sm font-medium text-error">
           <Info className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.75} />
@@ -622,9 +736,18 @@ function BookSlotInner() {
         <div className="space-y-6">
           {/* Date Strip */}
           <section>
-            <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-              Date
-            </p>
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Date
+              </p>
+              {availability?.clusterOccupancyPercent !== undefined &&
+                availability.clusterOccupancyPercent > 50 && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-700">
+                    <Flame className="h-3 w-3 text-amber-600" />
+                    {Math.round(availability.clusterOccupancyPercent)}% Evening Occupancy
+                  </span>
+                )}
+            </div>
             <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
               {dates.map((dateObj) => {
                 const isSelected = selectedDate === dateObj.isoString;
@@ -706,29 +829,140 @@ function BookSlotInner() {
                     No operating hours defined for this date.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
                     {startTimes.filter(shouldShowSlot).map((time) => {
                       const slotState = getSlotState(time);
                       const isBooked = slotState === "BOOKED";
                       const isClosed = slotState === "CLOSED";
-                      const isDisabled = isBooked || isClosed;
                       const isSelected = selectedStartTime === time;
+                      const booking = isBooked ? getBookingForSlot(time) : null;
+                      const pricing = getSlotPricingInfo(time);
+
+                      const displayTime = formatTime12h(time);
+                      const isSurged = Boolean(
+                        pricing &&
+                          (pricing.surgeMultiplier > 1.0 ||
+                            pricing.finalPrice > pricing.basePrice)
+                      );
+                      const waitlistPos = waitlistedSlots[time];
+
+                      if (isBooked) {
+                        return (
+                          <div
+                            key={time}
+                            className="flex flex-col justify-between rounded-2xl border border-red-200/70 bg-red-50/40 p-3 text-center"
+                          >
+                            <div>
+                              <span className="block text-xs font-bold text-ink-muted line-through">
+                                {booking
+                                  ? `${formatTime12h(booking.startTime)} – ${formatTime12h(
+                                      booking.endTime
+                                    )}`
+                                  : displayTime}
+                              </span>
+                              <div className="mt-1 text-[10px] font-bold uppercase text-red-600">
+                                Booked
+                              </div>
+                            </div>
+
+                            <div className="mt-2.5 border-t border-red-100 pt-2">
+                              {waitlistPos ? (
+                                <div className="flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[10px] font-bold text-emerald-800">
+                                  <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                  <span>Waitlisted (#{waitlistPos})</span>
+                                </div>
+                              ) : (
+                                <div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenWaitlist(time)}
+                                    className="flex w-full items-center justify-center gap-1 rounded-xl bg-amber-500 px-2 py-1.5 text-[11px] font-bold text-[#000000] transition-transform hover:bg-amber-400 active:scale-95"
+                                  >
+                                    <Bell className="h-3 w-3" />
+                                    <span>Join Waitlist</span>
+                                  </button>
+                                  {pricing && pricing.waitlistCount > 0 && (
+                                    <span className="mt-1 block text-[10px] font-semibold text-ink-muted">
+                                      {pricing.waitlistCount}{" "}
+                                      {pricing.waitlistCount === 1 ? "player" : "players"} waiting
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      if (isClosed) {
+                        return (
+                          <button
+                            key={time}
+                            type="button"
+                            disabled
+                            className="min-h-[64px] cursor-not-allowed rounded-xl border border-line bg-surface-2 p-3 text-center text-ink-muted line-through opacity-35"
+                          >
+                            <span className="block text-xs font-bold">{displayTime}</span>
+                            <span className="mt-1 block text-[10px] font-semibold uppercase">
+                              Closed
+                            </span>
+                          </button>
+                        );
+                      }
+
+                      const finalPrice = pricing
+                        ? pricing.finalPrice
+                        : turf.weekdayDayPrice || 800;
+                      const basePrice = pricing
+                        ? pricing.basePrice
+                        : turf.weekdayDayPrice || 800;
 
                       return (
                         <button
                           key={time}
                           type="button"
-                          disabled={isDisabled}
                           onClick={() => setSelectedStartTime(time)}
-                          className={`min-h-[44px] rounded-xl border px-2 py-2.5 text-center text-xs sm:text-[13px] whitespace-nowrap tabular-nums font-data transition-transform duration-100 ${
+                          className={`relative min-h-[64px] rounded-xl border p-3 text-center transition-transform duration-100 active:scale-[0.97] ${
                             isSelected
-                              ? "border-brand bg-brand font-semibold text-[#000000] active:scale-[0.97]"
-                              : isDisabled
-                              ? "cursor-not-allowed border-line bg-surface-2 text-ink-muted line-through opacity-35"
-                              : "border-line bg-surface font-semibold text-ink hover:border-ink-muted/40 active:scale-[0.97]"
+                              ? "border-brand bg-brand text-[#000000]"
+                              : "border-line bg-surface text-ink hover:border-ink-muted/40"
                           }`}
                         >
-                          {formatTime12h(time)}
+                          {isSurged && (
+                            <span
+                              className={`absolute -top-2 right-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                                isSelected
+                                  ? "bg-[#111114] text-[#89e900]"
+                                  : "bg-amber-500 text-[#000000]"
+                              }`}
+                            >
+                              {pricing?.badge ||
+                                `⚡ ${(pricing?.surgeMultiplier ?? 1).toFixed(1)}x`}
+                            </span>
+                          )}
+
+                          <span className="block text-xs font-bold tabular-nums">
+                            {displayTime}
+                          </span>
+
+                          <div className="mt-1 flex items-center justify-center gap-1.5 tabular-nums">
+                            <span
+                              className={`text-sm font-extrabold ${
+                                isSelected ? "text-[#000000]" : "text-ink"
+                              }`}
+                            >
+                              ₹{finalPrice}
+                            </span>
+                            {isSurged && finalPrice > basePrice && (
+                              <span
+                                className={`text-[10px] font-semibold line-through ${
+                                  isSelected ? "text-[#000000]/65" : "text-ink-muted"
+                                }`}
+                              >
+                                ₹{basePrice}
+                              </span>
+                            )}
+                          </div>
                         </button>
                       );
                     })}
@@ -962,12 +1196,38 @@ function BookSlotInner() {
             <div className="rounded-2xl border border-line bg-surface p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between text-xs sm:text-sm">
                 <span className="text-ink-muted">
-                  Base Price ({getDurationCompact()})
+                  Slot Base Rate ({getDurationCompact()})
                 </span>
+                <span className="font-semibold text-ink tabular-nums">
+                  ₹{pricingBreakdown.basePriceTotal}
+                </span>
+              </div>
+
+              {pricingBreakdown.isWaitlistClaim ? (
+                <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/80 p-2.5 text-xs font-bold text-emerald-700">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    Waitlist Priority Benefit (Surge Bypassed)
+                  </span>
+                  <span className="tabular-nums">-₹{pricingBreakdown.surgeAmount}</span>
+                </div>
+              ) : pricingBreakdown.surgeAmount > 0 ? (
+                <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-xs font-bold text-amber-700">
+                  <span className="flex items-center gap-1.5">
+                    <Flame className="h-4 w-4 text-amber-600" />
+                    Live Peak Surge ({(pricingBreakdown.surgeMultiplier ?? 1).toFixed(1)}x)
+                  </span>
+                  <span className="tabular-nums">+₹{pricingBreakdown.surgeAmount}</span>
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <span className="text-ink-muted">Ground Charges</span>
                 <span className="font-semibold text-ink tabular-nums">
                   ₹{groundCharges}
                 </span>
               </div>
+
               {platformFee > 0 && (
                 <div className="flex items-center justify-between text-xs sm:text-sm">
                   <span className="text-ink-muted">Platform Fee</span>
@@ -1039,6 +1299,28 @@ function BookSlotInner() {
           )}
         </div>
       </footer>
+
+      {/* Waitlist Modal */}
+      {waitlistModalSlot && (
+        <WaitlistModal
+          isOpen={waitlistModalOpen}
+          onClose={() => setWaitlistModalOpen(false)}
+          turfId={turfId}
+          turfName={turf.name}
+          date={selectedDate}
+          formattedDate={getFormattedDateString(selectedDate)}
+          startTime={waitlistModalSlot.startTime}
+          endTime={waitlistModalSlot.endTime}
+          waitlistCount={waitlistModalSlot.waitlistCount}
+          basePrice={waitlistModalSlot.basePrice}
+          onSuccess={(position) => {
+            setWaitlistedSlots((prev) => ({
+              ...prev,
+              [waitlistModalSlot.startTime]: position,
+            }));
+          }}
+        />
+      )}
     </div>
   );
 }
